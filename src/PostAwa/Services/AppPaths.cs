@@ -54,6 +54,12 @@ public static class AppPaths
     /// <summary>Fixed directory where MCP and CLI reports are written.</summary>
     public static string ReportDirectory => Path.Combine(Root, "reports");
 
+    /// <summary>Saved pipeline YAML files shown in the management pipeline center.</summary>
+    public static string PipelineDirectory => Path.Combine(Root, "pipelines");
+
+    /// <summary>Dragged pipeline node positions, kept out of the YAML files.</summary>
+    public static string PipelineLayoutFile => Path.Combine(PipelineDirectory, ".layout.json");
+
     /// <summary>Fixed directory where users drop downloaded remote-storage plugins.</summary>
     public static string StoragePluginDirectory => Path.Combine(Root, "plugins");
 

@@ -1,0 +1,424 @@
+@using PostAwa.Services
+
+<div class="pipeline-center mgmt-split">
+    <div class="pipeline-files">
+        <div class="mgmt-toolbar">
+            <text class="mgmt-count">流水线</text>
+            <div class="detail-actions">
+                <Button Class="ghost-button small" @onclick="Refresh">
+                    <Icon Document="@AppIcons.RefreshCw" Size="13px" />
+                </Button>
+                <Button Class="ghost-button small" @onclick="NewPipeline">
+                    <Icon Document="@AppIcons.Plus" Size="13px" />
+                    <text>新建</text>
+                </Button>
+            </div>
+        </div>
+        <input
+            class="pipeline-search"
+            value="@S.PipelineSearch.Value"
+            @oninput="OnSearchInput"
+            placeholder="搜索流水线"
+            aria-label="搜索流水线"
+        />
+        <div class="pipeline-file-list">
+            @foreach (var file in VisibleFiles())
+            {
+                <div
+                    class="@FileClass(file)"
+                    @key="file.Path"
+                    @onclick="() => OpenFile(file)"
+                >
+                    <div class="pipeline-file-main">
+                        <text class="pipeline-file-name">@file.Name</text>
+                        <text class="pipeline-file-time">@file.Modified.ToString("MM-dd HH:mm")</text>
+                    </div>
+                    <div class="row-action" @onclick="() => DeleteFile(file)" aria-label="删除流水线">
+                        <Icon Document="@AppIcons.X" Size="12px" />
+                    </div>
+                </div>
+            }
+            @if (VisibleFiles().Count == 0)
+            {
+                <text class="muted pipeline-empty">还没有流水线，从下方模板开始。</text>
+            }
+        </div>
+        <text class="section-title">场景模板</text>
+        @foreach (var template in S.PipelineTemplates)
+        {
+            <div class="pipeline-template" @key="template.Name" @onclick="() => UseTemplate(template.Name)">
+                <text class="pipeline-template-name">@template.Name</text>
+                <text class="pipeline-template-desc">@template.Description</text>
+            </div>
+        }
+    </div>
+
+    <div class="pipeline-main">
+        <div class="mgmt-toolbar">
+            <input
+                class="pipeline-name"
+                value="@S.PipelineName.Value"
+                @oninput="OnNameInput"
+                aria-label="流水线名称"
+                placeholder="流水线名称"
+            />
+            <div class="detail-actions">
+                <Button Class="ghost-button small" @onclick="Save">
+                    <Icon Document="@AppIcons.Check" Size="13px" />
+                    <text>保存</text>
+                </Button>
+                <Button Class="ghost-button small" @onclick="Validate">
+                    <Icon Document="@AppIcons.CircleCheck" Size="13px" />
+                    <text>校验</text>
+                </Button>
+                <Button Class="ghost-button small" @onclick="BuildGraph">
+                    <Icon Document="@AppIcons.ListChecks" Size="13px" />
+                    <text>生成流程图</text>
+                </Button>
+                <Button Class="ghost-button small" @onclick="ToggleEditing">
+                    <Icon Document="@AppIcons.Pencil" Size="13px" />
+                    <text>@(S.PipelineEditing.Value ? "结束编辑" : "图像编辑")</text>
+                </Button>
+                <Button Class="ghost-button small" @onclick="CopyMermaid">
+                    <Icon Document="@AppIcons.Copy" Size="13px" />
+                    <text>Mermaid</text>
+                </Button>
+                @if (S.IsPipelineRunning.Value)
+                {
+                    <Button Class="ghost-button small" @onclick="() => S.IsPipelineRunning.Value = false">
+                        <text>运行中…</text>
+                    </Button>
+                }
+                else
+                {
+                    <Button Class="primary-button small" @onclick="Run">
+                        <Icon Document="@AppIcons.Play" Size="13px" />
+                        <text>运行</text>
+                    </Button>
+                }
+            </div>
+        </div>
+
+        <textarea
+            class="pipeline-editor"
+            value="@S.PipelineDraft.Value"
+            @oninput="OnPipelineInput"
+            aria-label="流水线定义"
+        ></textarea>
+
+        @if (S.PipelineMessage.Value.Length > 0)
+        {
+            <text class="suite-message">@S.PipelineMessage.Value</text>
+        }
+
+        @if (S.PipelineHasGraph.Value)
+        {
+            <div
+                class="pipeline-canvas"
+                style="@CanvasStyle()"
+                @onpointermove="DragNode"
+                @onpointerup="EndNodeDrag"
+            >
+                @foreach (var edge in S.PipelineEdges)
+                {
+                    <div class="pipeline-edge" @key="edge.From + '-' + edge.To" style="@EdgeStyle(edge)"></div>
+                }
+                @foreach (var node in S.PipelineNodes)
+                {
+                    <div
+                        class="@NodeClass(node)"
+                        @key="node.Id"
+                        style="@NodeStyle(node)"
+                        @onpointerdown="e => StartNodeDrag(node, e)"
+                        @onclick="() => SelectNode(node)"
+                    >
+                        <div class="pipeline-node-head">
+                            @if (node.Kind == "request")
+                            {
+                                <span class="@MethodClass(node.Method)">@node.Method</span>
+                            }
+                            else
+                            {
+                                <span class="pipeline-node-kind">@node.Kind</span>
+                            }
+                            @if (node.Status.Length > 0)
+                            {
+                                <span class="@StatusClass(node)">@(node.Status == "ok" ? "通过" : "失败")</span>
+                            }
+                        </div>
+                        <text class="pipeline-node-label">@node.Label</text>
+                    </div>
+                }
+            </div>
+        }
+
+        @if (S.PipelineEditing.Value && S.PipelineNode.Value is { } selected)
+        {
+            <div class="pipeline-inspector">
+                <text class="section-title">节点设置 · @selected.Label</text>
+                @if (selected.RequestIndex < 0)
+                {
+                    <text class="muted">循环与并发组请在左侧 YAML 中编辑。</text>
+                }
+                else
+                {
+                    <div class="pipeline-inspector-row">
+                        <text class="setting-hint">名称</text>
+                        <input value="@S.PipelineNodeName.Value" @oninput="OnNodeNameInput" aria-label="节点名称" />
+                        <text class="setting-hint">方法</text>
+                        <input value="@S.PipelineNodeMethod.Value" @oninput="OnNodeMethodInput" aria-label="请求方法" />
+                        <text class="setting-hint">期望状态</text>
+                        <input value="@S.PipelineNodeExpect.Value" @oninput="OnNodeExpectInput" aria-label="期望状态码" />
+                    </div>
+                    <div class="pipeline-inspector-row">
+                        <text class="setting-hint">URL</text>
+                        <input value="@S.PipelineNodeUrl.Value" @oninput="OnNodeUrlInput" aria-label="请求 URL" />
+                        <Button Class="primary-button small" @onclick="ApplyNode">
+                            <text>应用到 YAML</text>
+                        </Button>
+                        <Button Class="ghost-button small" @onclick="DeleteNode">
+                            <text>删除步骤</text>
+                        </Button>
+                        <Button Class="ghost-button small" @onclick="AddStep">
+                            <text>追加步骤</text>
+                        </Button>
+                    </div>
+                }
+            </div>
+        }
+
+        @if (S.PipelineResult.Value is { } result)
+        {
+            <div class="pipeline-results">
+                @foreach (var pipelineCase in result.Cases)
+                {
+                    <div class="pipeline-case" @key="pipelineCase.Index">
+                        <span class="@CaseStatusClass(pipelineCase.Passed)">@(pipelineCase.Passed ? "通过" : "失败")</span>
+                        <text class="pipeline-case-label">@pipelineCase.Label</text>
+                        <text class="muted">@pipelineCase.ElapsedMs ms</text>
+                    </div>
+                    @foreach (var step in pipelineCase.Steps)
+                    {
+                        <div class="pipeline-step" @key="step.Name">
+                            <span class="@MethodClass(step.Method)">@step.Method</span>
+                            <text class="suite-step-name">@step.Name</text>
+                            <text class="suite-step-expect">@(step.StatusCode?.ToString() ?? "—") · @step.ElapsedMs ms</text>
+                            <span class="@CaseStatusClass(step.Passed)">@(step.Passed ? "通过" : "失败")</span>
+                        </div>
+                        @if (!string.IsNullOrEmpty(step.Error))
+                        {
+                            <text @key="step.GetHashCode() + 1" class="suite-error">@step.Error</text>
+                        }
+                    }
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    public WorkbenchStore S { get; set; } = null!;
+
+    PipelineNodeView? _dragNode;
+    double _dragX;
+    double _dragY;
+
+    protected override void OnMount()
+    {
+        S.EnsurePipelinesLoaded();
+        if (Environment.GetEnvironmentVariable("POSTAWA_PIPELINE_GRAPH") == "1")
+        {
+            S.BuildPipelineGraph();
+            if (Environment.GetEnvironmentVariable("POSTAWA_PIPELINE_EDIT") == "1")
+            {
+                S.PipelineEditing.Value = true;
+                S.SelectPipelineNode(
+                    S.PipelineNodes.FirstOrDefault(node => node.RequestIndex == 0)
+                );
+            }
+        }
+    }
+
+    List<PipelineFileEntry> VisibleFiles()
+    {
+        var query = S.PipelineSearch.Value.Trim();
+        return query.Length == 0
+            ? S.PipelineFiles.ToList()
+            : S.PipelineFiles
+                .Where(file => file.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+    }
+
+    string FileClass(PipelineFileEntry file) =>
+        string.Equals(file.Name, S.PipelineName.Value, StringComparison.Ordinal)
+            ? "pipeline-file active"
+            : "pipeline-file";
+
+    void OnSearchInput(InputEvent e) => S.PipelineSearch.Value = e.Value;
+
+    void OnNameInput(InputEvent e) => S.PipelineName.Value = e.Value;
+
+    void OnPipelineInput(InputEvent e) => S.PipelineDraft.Value = e.Value;
+
+    void OnNodeNameInput(InputEvent e) => S.PipelineNodeName.Value = e.Value;
+
+    void OnNodeMethodInput(InputEvent e) => S.PipelineNodeMethod.Value = e.Value;
+
+    void OnNodeUrlInput(InputEvent e) => S.PipelineNodeUrl.Value = e.Value;
+
+    void OnNodeExpectInput(InputEvent e) => S.PipelineNodeExpect.Value = e.Value;
+
+    void Refresh() => S.RefreshPipelineFiles();
+    void NewPipeline() => S.NewPipeline();
+
+    void OpenFile(PipelineFileEntry file) => S.OpenPipeline(file);
+
+    void DeleteFile(PipelineFileEntry file) => S.DeletePipeline(file);
+
+    void UseTemplate(string name) => S.ApplyPipelineTemplate(name);
+
+    void Save() => S.SavePipeline();
+
+    void Validate() => S.ValidatePipeline();
+
+    void BuildGraph() => S.BuildPipelineGraph();
+
+    void ToggleEditing() => S.PipelineEditing.Value = !S.PipelineEditing.Value;
+
+    void SelectNode(PipelineNodeView node) => S.SelectPipelineNode(node);
+
+    void ApplyNode() => S.UpdatePipelineNode();
+
+    void AddStep() => S.AddPipelineStep();
+
+    void DeleteNode()
+    {
+        if (S.PipelineNode.Value is { } node)
+        {
+            S.DeletePipelineNode(node);
+        }
+    }
+
+    async void Run()
+    {
+        await S.RunPipelineAsync();
+        if (S.PipelineResult.Value is { } result)
+        {
+            S.UpdatePipelineStatus(result);
+        }
+    }
+
+    async void CopyMermaid()
+    {
+        if (Root?.Input?.Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(S.PipelineMermaid);
+            S.ShowToast("Mermaid 流程图已复制");
+        }
+    }
+
+    void StartNodeDrag(PipelineNodeView node, PointerEvent e)
+    {
+        _dragNode = node;
+        _dragX = e.Position.X;
+        _dragY = e.Position.Y;
+    }
+
+    void DragNode(PointerEvent e)
+    {
+        if (_dragNode is not { } node)
+        {
+            return;
+        }
+
+        var dx = e.Position.X - _dragX;
+        var dy = e.Position.Y - _dragY;
+        _dragX = e.Position.X;
+        _dragY = e.Position.Y;
+        S.MovePipelineNode(node, node.X + dx, node.Y + dy);
+    }
+
+    void EndNodeDrag()
+    {
+        if (_dragNode is null)
+        {
+            return;
+        }
+
+        _dragNode = null;
+        S.SavePipelineLayout();
+    }
+
+    static string NodeStyle(PipelineNodeView node) =>
+        FormattableString.Invariant($"left: {node.X:0.#}px; top: {node.Y:0.#}px;");
+
+    string CanvasStyle()
+    {
+        var width = S.PipelineNodes.Select(node => node.X + node.Width).DefaultIfEmpty(480).Max();
+        var height = S.PipelineNodes.Select(node => node.Y + node.Height).DefaultIfEmpty(240).Max();
+        return FormattableString.Invariant(
+            $"width: {Math.Clamp(width + 50, 480, 2400):0.#}px; height: {Math.Clamp(height + 60, 240, 1400):0.#}px;"
+        );
+    }
+
+    string EdgeStyle(PipelineEdgeView edge)
+    {
+        var source = S.PipelineNodes.FirstOrDefault(node => node.Id == edge.From);
+        var target = S.PipelineNodes.FirstOrDefault(node => node.Id == edge.To);
+        if (source is null || target is null)
+        {
+            return "display: none;";
+        }
+
+        var x1 = source.X + source.Width / 2;
+        var y1 = source.Y + source.Height;
+        var x2 = target.X + target.Width / 2;
+        var y2 = target.Y;
+        var length = Math.Sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
+        var angle = Math.Atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+        return FormattableString.Invariant(
+            $"left: {x1:0.#}px; top: {y1:0.#}px; width: {length:0.#}px; transform: rotate({angle:0.#}deg);"
+        );
+    }
+
+    string NodeClass(PipelineNodeView node)
+    {
+        var classes = "pipeline-node";
+        if (node.Kind != "request")
+        {
+            classes += " group";
+        }
+
+        if (node.Status == "ok")
+        {
+            classes += " ok";
+        }
+        else if (node.Status == "bad")
+        {
+            classes += " bad";
+        }
+
+        if (ReferenceEquals(node, S.PipelineNode.Value))
+        {
+            classes += " selected";
+        }
+
+        return classes;
+    }
+
+    static string StatusClass(PipelineNodeView node) =>
+        node.Status == "ok" ? "mgmt-status ok" : "mgmt-status bad";
+
+    static string CaseStatusClass(bool passed) =>
+        passed ? "mgmt-status ok" : "mgmt-status bad";
+
+    static string MethodClass(string method) =>
+        method.ToUpperInvariant() switch
+        {
+            "GET" => "method-badge method-get",
+            "POST" => "method-badge method-post",
+            "PUT" or "PATCH" => "method-badge method-put",
+            "DELETE" => "method-badge method-delete",
+            _ => "method-badge method-other",
+        };
+}

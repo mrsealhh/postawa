@@ -7,9 +7,10 @@
 ## 下载
 
 - GitHub Releases：<https://github.com/mrsealhh/postawa/releases>
-- `PostAwa-1.1.0-aot-win-x64.zip`：NativeAOT 单文件（推荐，约 26 MB）
-- `PostAwa-1.1.0-win-x64.zip`：自包含 JIT 单文件（约 81 MB）
-- 应用内「设置 → 更新」可直接检查并安装新版本（下载 AOT 包、SHA-256 校验、替换后自动重启）
+- Windows：`PostAwa-1.2.0-aot-win-x64.zip`（推荐）、`PostAwa-1.2.0-win-x64.zip`（JIT）
+- Linux：`PostAwa-1.2.0-aot-linux-x64.zip` / `-linux-arm64.zip`
+- macOS：`PostAwa-1.2.0-aot-osx-x64.zip` / `-osx-arm64.zip`
+- 应用内「设置 → 更新」按当前系统与架构选择对应资产，校验 SHA-256 后替换并重启。
 
 ## 为什么有这个工程
 
@@ -60,6 +61,18 @@ postawa\src\PostAwa\bin\Debug\net10.0\PostAwa.exe --mcp-stdio
 
 # NativeAOT 发布（win-x64，产物在 postawa/artifacts/aot-win-x64）
 postawa\scripts\publish-aot.ps1
+```
+
+### 跨平台构建
+
+- 平台后端按 RID 自动选择：`AwAUI.Desktop.Windows` / `AwAUI.Desktop.Linux` / `AwAUI.Desktop.MacOS`。
+- NativeAOT **不能跨操作系统编译**：Windows 上只能产出 `win-*`，Linux/macOS 需在对应系统构建。
+- 仓库提供 `.github/workflows/release.yml`：推送 `v*` 标签后在 5 个原生 runner（Windows / Linux x64+arm64 / macOS x64+arm64）上构建 AOT、跑 `--selftest`、打包并附加到 Release。
+- macOS 包未签名，首次打开需右键「打开」或执行 `xattr -dr com.apple.quarantine PostAwa`。
+
+```powershell
+# 本机可交叉发布的 JIT 包（不能跨 OS 跑 AOT）
+dotnet publish src\PostAwa\PostAwa.csproj -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true -o artifacts/linux-jit
 ```
 
 开发用环境变量：
@@ -122,18 +135,21 @@ MCP SELFTEST OK
 | 审计 | ✅ | 每次发送写审计（来源、状态、耗时、cURL、请求/响应预览），管理层可筛选、看详情、删除、清空 |
 | 管理层 | ✅ | 审计 / 套件 / 回收站 / 流水线四页，窗口内切换 |
 | 套件 | ✅ | 新建套件、加入当前请求、顺序或 DAG 依赖运行（可拖拽节点画布 / 边条件 / 并发）、期望状态码、延迟、重试、并行组、入参映射、定时运行、运行历史、两次运行对比、Markdown 报告 |
-| 流水线 | ✅ | YAML/JSON 流水线编辑与运行（数据行、断言、重试、并发组、失败即停） |
+| 流水线 | ✅ | 流水线中心：文件列表、4 个场景模板、保存到 `.postawa/pipelines`、校验、生成流程图（节点/连线、可拖拽布局）、节点编辑写回 YAML、Mermaid 复制、运行结果 |
 | 回收站 | ✅ | 删除的集合/请求可恢复（保留 id）或永久删除，随工作区持久化 |
+| Cookie | ✅ | 顶栏 Cookie 管理器：按站点列出会话 Cookie（名称/值/作用域/过期/Secure/HttpOnly），刷新与清空；只存内存 |
 | MCP | ✅ | 环回 `/mcp` JSON-RPC + `--mcp-stdio`：24 个工具、全局/按客户端令牌、只读与分项权限 |
 | 环境变量 | ✅ | 增删改变量、机密标记、`{{var}}` 解析（复用 `VariableResolver`） |
-| 导入 | ✅ | cURL / PowerShell / Postman / HAR / Insomnia / Hoppscotch / OpenAPI（JSON 或 YAML）自动识别；支持粘贴或文件选择 |
-| 设置 | ✅ | 主题（跟随/浅/深）、紧凑密度、全局超时、自动格式化响应 |
-| 自动更新 | ✅ | 启动静默检查 GitHub Releases，设置页手动检查；下载 AOT 包并做 SHA-256 校验，退出后由脚本替换文件并重启 |
+| 导入 | ✅ | cURL / PowerShell / Postman / HAR / Insomnia / Hoppscotch / OpenAPI（JSON 或 YAML）自动识别；支持粘贴、批量文件选择、逐文件结果、导入后一键生成套件 |
+| 设置 | ✅ | 主题、紧凑密度、全局超时、自动格式化、日志目录/级别、大响应阈值、自动更新 |
+| 自动更新 | ✅ | 启动静默检查 GitHub Releases，按 OS/架构选择资产；SHA-256 校验后由脚本替换并重启（Windows PowerShell / Unix sh） |
+| 接口文档 | ✅ | OpenAPI 导入后的请求提供「接口文档」页签，离线渲染参数、请求体与响应示例 |
 | 提示浮层 | ✅ | 统一 Toast 宿主，2.4 s 自动消失，不阻塞主流程 |
 | 调用代码 | ✅ | cURL、PowerShell、C#、JavaScript、Python、Java、Go（复用 `CodeSampleService`） |
 | 内置 Mock | ✅ | 与 PostSharp 相同路由与示例工作区 |
 | 工作区持久化 | ✅ | SQLite 文档、损坏恢复、秘钥加密、回收站随工作区保存；单实例锁 + 二次启动唤起已有窗口 |
-| NativeAOT | ✅ | `win-x64` 单文件约 25 MB，启动 0.21–0.27 s；`scripts/publish-aot.ps1` |
+| 跨平台 | ✅ | Windows / Linux / macOS；AOT 资产由 GitHub Actions 在各自系统构建 |
+| NativeAOT | ✅ | `win-x64` 单文件约 25 MB，启动 0.21–0.46 s；`scripts/publish-aot.ps1` |
 
 ### 界面截图
 
@@ -149,15 +165,24 @@ MCP SELFTEST OK
 | --- | --- | --- |
 | ![DAG](docs/management-dag.png) | ![映射](docs/management-mapping.png) | ![流水线](docs/pipeline.png) |
 
+| 流水线中心（流程图） |
+| --- |
+| ![流水线中心](docs/pipeline-center.png) |
+
 | 套件画布 | OAuth 2.0 | MCP 接入 |
 | --- | --- | --- |
 | ![画布](docs/management-canvas.png) | ![OAuth](docs/oauth.png) | ![MCP](docs/mcp.png) |
 
 ## 尚未复刻（明确缺口）
 
-- **字体选择 / 界面缩放**：AwAUI 0.2.4 的 `PlatformSettings.FontScale` 与 `RootFontScale` 只读，没有运行时 UI 缩放 API
+- **字体选择 / 界面缩放 / 全局圆角**：AwAUI 0.2.4 的 `PlatformSettings.FontScale` 与 `RootFontScale` 只读，没有运行时 UI 缩放 API
+- **集合拖拽排序**：目前支持新建/复制/删除/子集合与收藏，尚未接入拖拽改父级/上下移动
+- **HAR 会话预览**：HAR 可直接导入，但没有“先筛选请求再导入/生成套件”的会话预览
+- **OpenAPI URL 导入与同步**：`OpenApiSyncService` 已随服务层保留，界面尚未接 ETag 增量同步与启动自动同步
+- **CLI / 无头模式**：没有 `postawa-cli`；`--headless` 仅输出提示后退出
+- **MCP 工具面**：24 个工具，少于 PostSharp 的 70+（缺少套件 CRUD、报告导出、运行对比、失败解释、存储/资源等意图工具）
 
-> 自动更新已接入；其余功能均已接线，相关领域服务保留在 `Services/` 中。
+> 这些缺口不影响桌面端主流程；服务层已保留对应实现，后续按优先级接线。
 
 ## 架构
 
@@ -196,9 +221,9 @@ App.awaui                 壳：标题栏 / 侧栏 / 编辑区 / 响应 / 状态
 
 ### 自动更新
 
-- 版本来源：`mrsealhh/postawa` 的 GitHub Releases `latest`，取名称含 `aot-win-x64` 的 zip。
+- 版本来源：`mrsealhh/postawa` 的 GitHub Releases `latest`，按当前 RID 选择 `aot-win-x64` / `aot-linux-x64` / `aot-linux-arm64` / `aot-osx-x64` / `aot-osx-arm64`。
 - 检查时机：启动时静默检查一次（`POSTAWA_NO_UPDATE_CHECK=1` 可关闭），设置页可手动检查。
-- 安装流程：下载到 `%LOCALAPPDATA%\PostAwa\updates\<version>`，校验 GitHub 资产摘要（`sha256:`）→ 解压 → 生成 PowerShell 脚本等待当前进程退出 → 覆盖安装目录 → 启动新版本 → 清理暂存。
+- 安装流程：下载到 `%LOCALAPPDATA%\PostAwa\updates\<version>`（Unix 为用户缓存目录），校验 GitHub 资产摘要（`sha256:`）→ 解压 → 等待当前进程退出 → 覆盖安装目录 → 启动新版本 → 清理暂存；Windows 用 PowerShell，Linux/macOS 用 `/bin/sh`。
 - 命令行自检：
   ```powershell
   PostAwa.exe --update-selftest   # 检查 + 下载 + 校验 + 解压，不替换
@@ -266,6 +291,12 @@ powershell -ExecutionPolicy Bypass -File postawa\scripts\measure-memory.ps1 `
 
 ## 验证记录
 
+- 2026-12-12：图标改为与 PostSharp 同一套 Arc/Lucide 路径数据（`src/PostAwa/Styles/AppIcons.cs`，59 个图标，`scripts/generate-icons.py` 生成），顶栏环境/MCP/管理层/最大化按钮使用相同图形。
+- 2026-12-12：流水线中心：文件列表 + 4 个场景模板 + 保存/校验/生成流程图/节点拖拽/节点编辑写回 YAML/Mermaid 复制；`--selftest` 新增 `SELFTEST PIPELINE CENTER: graph=True edit=True save=True importSuite=True`。
+- 2026-12-12：补齐请求编辑细节：每请求「跟随 3xx 重定向」、multipart 表单字段 + 多文件选择 + 字段名、OpenAPI「接口文档」页签。
+- 2026-12-12：补齐集合操作：新建子集合（最多 5 级）、复制集合/请求、删除集合；导入支持多文件批量、逐文件结果与「生成套件」。
+- 2026-12-12：套件报告支持 Markdown / HTML / JUnit / JSON；响应超过 8 MB 时显示截断提示；Serilog 文件日志在启动时初始化。
+- 2026-12-12：跨平台：Linux x64 与 macOS arm64 的 JIT 交叉发布通过；AOT 由 GitHub Actions 在原生 runner 构建（Windows→Linux/macOS 交叉 AOT 被 .NET 拒绝）。
 - 2026-12-12：自动更新端到端验证：用 1.0.9 构建执行 `--apply-update`，从 GitHub 下载 v1.1.0 AOT 包（SHA-256 通过）、解压、替换安装目录并自动重启；重启后 `FileVersion=1.1.0.0`，暂存目录已清理。
 - 2026-12-12：自动更新链路：`--update-selftest` 通过（GitHub Releases 检查 → 选 AOT 资产 → 下载 → SHA-256 校验 → 解压 → 找到 `PostAwa.exe`）；`--apply-update` 用于端到端替换验证。
 - 2026-12-12：性能优化：审计改为首次访问才加载（打开管理层或首次发送时才读盘），`JsonHighlighter` 合并相邻空白 token（大响应行数下降、渲染更轻）。

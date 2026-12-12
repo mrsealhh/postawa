@@ -1,7 +1,6 @@
 # PostAwa 开发约定（AwAUI 版）
 
 本目录是 `PostSharp` 的 AwAUI 复刻版。领域模型与服务复用父仓库 `src/PostSharp`、`src/PostSharp.Core`、`src/PostSharp.Storage.Abstractions`，只重写 UI 层。
-
 ## 构建与验证
 
 ```powershell
@@ -67,3 +66,9 @@ dotnet build src/PostAwa/PostAwa.csproj -c Debug
 - `POSTAWA_DEMO=1` 启动会自动发送“健康检查”，仅用于截图与自检。
 - `POSTAWA_OPEN=settings|environment|import|about|management|mcp` 启动即打开对应浮层，便于截图与布局检查。
 - `POSTAWA_MGMT=审计|套件|回收站|pipeline`、`POSTAWA_PROTOCOL=WebSocket`、`POSTAWA_TAB=6`、`POSTAWA_DAG=1`、`POSTAWA_DEMO_SUITE=MAPPING` 仅用于截图与自检。
+- 图标统一用 `Styles/AppIcons.cs`（从 PostSharp 的 ArcIcons 提取同一套 Lucide 路径，59 个）。新增图标跑 `scripts/generate-icons.py`，不要手改生成文件。
+- 平台后端按 RID 条件引用：Windows / Linux / macOS 各用 `AwAUI.Desktop.*`；AOT 不能跨 OS 编译，全平台包由 `.github/workflows/release.yml` 在原生 runner 上构建。
+- 流水线中心在 `Components/PipelineCenter.awaui` + `Services/WorkbenchStore.Pipelines.cs`：YAML 是唯一事实来源，节点拖拽位置存 `.postawa/pipelines/.layout.json`，`POSTAWA_PIPELINE_GRAPH=1` / `POSTAWA_PIPELINE_EDIT=1` 可自动打开画布与节点设置便于截图。
+- Cookie 管理器只展示 `SessionCookieJar` 的进程内 Cookie，不落盘；顶栏按钮与 `Components/CookiePanel.awaui`。
+- 响应超过 8 MB 时 `ResponseSnapshot.IsTruncated` 为真，`ResponsePanel` 顶部有截断提示。
+- 日志由 `Program.cs` 调用 `AppLog.Initialize`，设置保存时 `Reconfigure`；日志目录默认 `.postawa/logs`。

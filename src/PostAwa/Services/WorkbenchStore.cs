@@ -38,6 +38,7 @@ public sealed partial class WorkbenchStore : IDisposable
     private bool _auditLoaded;
     private bool _disposed;
     private string? _startupNotice;
+    private RequestCollection? _lastImportedCollection;
     private Guid? _activeEnvironmentId;
     private Guid? _restoreRequestId;
     private Guid? _restoreCollectionId;
@@ -91,6 +92,14 @@ public sealed partial class WorkbenchStore : IDisposable
     public State<bool> IsEnvironmentOpen { get; } = new(false);
 
     public State<bool> IsAboutOpen { get; } = new(false);
+
+    public State<bool> IsCookieOpen { get; } = new(false);
+
+    public State<string> CookieHost { get; } = new("当前站点");
+
+    public State<IReadOnlyList<SessionCookie>> SiteCookies { get; } = new([]);
+
+    public State<int> CookieVersion { get; } = new(0);
 
     public State<bool> IsImportOpen { get; } = new(false);
 
@@ -350,7 +359,8 @@ public sealed partial class WorkbenchStore : IDisposable
         }
     }
 
-    public IReadOnlyList<string> BodyModes { get; } = ["None", "Json", "Text", "GraphQL"];
+    public IReadOnlyList<string> BodyModes { get; } =
+        ["None", "Json", "Text", "GraphQL", "Multipart"];
 
     public IReadOnlyList<string> AuthTypes { get; } =
     [
@@ -385,6 +395,28 @@ public sealed partial class WorkbenchStore : IDisposable
             request.BodyMode = BodyModes[index];
             MarkDirty();
         }
+    }
+
+    public void AddUploadFiles(RequestItem request, IEnumerable<string> paths)
+    {
+        foreach (var path in paths.Where(path => File.Exists(path)))
+        {
+            var file = new UploadFileItem
+            {
+                FilePath = path,
+                FieldName = "file",
+                SizeBytes = new FileInfo(path).Length,
+            };
+            request.UploadFiles.Add(file);
+        }
+
+        MarkDirty();
+    }
+
+    public void RemoveUploadFile(RequestItem request, UploadFileItem file)
+    {
+        request.UploadFiles.Remove(file);
+        MarkDirty();
     }
 
     public int AuthTypeIndex(RequestItem request)
@@ -981,6 +1013,54 @@ public sealed partial class WorkbenchStore : IDisposable
         MarkDirty();
     }
 
+    public void NewChildCollection(RequestCollection parent)
+    {
+        if (parent.Depth >= 5)
+        {
+            ShowToast("最多支持五级集合");
+            return;
+        }
+
+        var child = new RequestCollection { Name = "新建子集合", Parent = parent };
+        parent.Children.Add(child);
+        RebuildTree();
+        MarkDirty();
+        StartRename(child.Id, child.Name);
+    }
+
+    public void DuplicateCollection(RequestCollection source)
+    {
+        var clone = CollectionDuplicator.Duplicate(source);
+        clone.Name = source.Name + " 副本";
+        if (source.Parent is { } parent)
+        {
+            clone.Parent = parent;
+            var parentIndex = parent.Children.IndexOf(source);
+            parent.Children.Insert(parentIndex >= 0 ? parentIndex + 1 : parent.Children.Count, clone);
+        }
+        else
+        {
+            clone.Parent = null;
+            var rootIndex = _collections.IndexOf(source);
+            _collections.Insert(rootIndex >= 0 ? rootIndex + 1 : _collections.Count, clone);
+        }
+
+        RebuildTree();
+        MarkDirty();
+        ShowToast("已复制集合");
+    }
+
+    public void DuplicateRequest(RequestItem request)
+    {
+        var clone = request.Clone();
+        clone.Name = request.Name + " 副本";
+        clone.Owner = request.Owner;
+        request.Owner?.Requests.Insert(request.Owner.Requests.IndexOf(request) + 1, clone);
+        RebuildTree();
+        MarkDirty();
+        ShowToast("已复制请求");
+    }
+
     public void StartRename(Guid id, string current)
     {
         EditingNodeId.Value = id;
@@ -1342,6 +1422,69 @@ public sealed partial class WorkbenchStore : IDisposable
         }
     }
 
+    public void OpenCookies()
+    {
+        RefreshCookies();
+        IsCookieOpen.Value = true;
+    }
+
+    public void RefreshCookies()
+    {
+        var request = SelectedRequest.Value;
+        if (request is null)
+        {
+            CookieHost.Value = "当前站点";
+            SiteCookies.Value = [];
+            return;
+        }
+
+        try
+        {
+            var composed = RequestComposer.Compose(
+                request,
+                ActiveEnvironment.Value,
+                auth: null,
+                validateUploadFiles: false
+            );
+            var uri = new Uri(composed.Url);
+            CookieHost.Value = uri.IsDefaultPort ? uri.Host : $"{uri.Host}:{uri.Port}";
+            SiteCookies.Value = SessionCookieJar.GetCookies(uri);
+            CookieVersion.Value++;
+        }
+        catch (Exception exception)
+        {
+            CookieHost.Value = "当前站点";
+            SiteCookies.Value = [];
+            Log.Warning(exception, "读取站点 Cookie 失败");
+        }
+    }
+
+    public void ClearSiteCookies()
+    {
+        if (SelectedRequest.Value is not { } request)
+        {
+            return;
+        }
+
+        try
+        {
+            var composed = RequestComposer.Compose(
+                request,
+                ActiveEnvironment.Value,
+                auth: null,
+                validateUploadFiles: false
+            );
+            SessionCookieJar.Clear(new Uri(composed.Url));
+            RefreshCookies();
+            ShowToast("已清空当前站点 Cookie");
+        }
+        catch (Exception exception)
+        {
+            Log.Warning(exception, "清空站点 Cookie 失败");
+            ShowToast($"清空失败：{exception.Message}");
+        }
+    }
+
     public void OpenManagement()
     {
         EnsureAuditLoaded();
@@ -1350,7 +1493,6 @@ public sealed partial class WorkbenchStore : IDisposable
         {
             SelectedAuditEntry.Value = _audit.FirstOrDefault();
         }
-
         if (SelectedSuite.Value is null)
         {
             SelectedSuite.Value = _suites.FirstOrDefault();
@@ -1388,6 +1530,64 @@ public sealed partial class WorkbenchStore : IDisposable
         AuditVersion.Value++;
         SelectedAuditEntry.Value = null;
         ShowToast("审计记录已清空");
+    }
+
+    public bool HasLastImport => _lastImportedCollection is not null;
+
+    public void CreateSuiteFromLastImport()
+    {
+        if (_lastImportedCollection is not { } root)
+        {
+            ShowToast("请先完成一次导入");
+            return;
+        }
+
+        var suite = new TestSuite { Name = $"{root.Name} 套件" };
+        foreach (var request in EnumerateRequests(root))
+        {
+            suite.Steps.Add(
+                new TestStep
+                {
+                    RequestId = request.Id,
+                    RequestName = request.Name,
+                    Method = request.Method,
+                    Url = request.Url,
+                    ExpectedStatus = 200,
+                }
+            );
+        }
+
+        if (suite.Steps.Count == 0)
+        {
+            ShowToast("导入结果里没有可用的请求");
+            return;
+        }
+
+        _suites.Add(suite);
+        SelectedSuite.Value = suite;
+        SelectedSuiteRun.Value = null;
+        ManagementTab.Value = "套件";
+        IsImportOpen.Value = false;
+        IsManagementOpen.Value = true;
+        SuiteVersion.Value++;
+        MarkDirty();
+        ShowToast($"已生成套件「{suite.Name}」· {suite.Steps.Count} 个步骤");
+    }
+
+    private static IEnumerable<RequestItem> EnumerateRequests(RequestCollection collection)
+    {
+        foreach (var request in collection.Requests)
+        {
+            yield return request;
+        }
+
+        foreach (var child in collection.Children)
+        {
+            foreach (var request in EnumerateRequests(child))
+            {
+                yield return request;
+            }
+        }
     }
 
     public TestSuite NewSuite()
@@ -1962,6 +2162,9 @@ public sealed partial class WorkbenchStore : IDisposable
     public string BuildSuiteReport(TestSuite suite) =>
         suite.Runs.FirstOrDefault() is { } run ? SuiteRunReport.Build(run, "markdown") : string.Empty;
 
+    public string BuildSuiteReport(TestSuite suite, string format) =>
+        suite.Runs.FirstOrDefault() is { } run ? SuiteRunReport.Build(run, format) : string.Empty;
+
     public void SetSuiteSchedule(TestSuite suite, int minutes)
     {
         suite.ScheduleMinutes = Math.Clamp(minutes, 0, 24 * 60);
@@ -2166,6 +2369,7 @@ public sealed partial class WorkbenchStore : IDisposable
                 {
                     var root = ToCollection(collection.Result.Root);
                     _collections.Add(root);
+                    _lastImportedCollection = root;
                     ApplyImportedEnvironment(collection.Result.Environment);
                     SelectFirstRequest(root);
                     MarkDirty();
@@ -2182,6 +2386,7 @@ public sealed partial class WorkbenchStore : IDisposable
                     }
 
                     _collections.Add(root);
+                    _lastImportedCollection = root;
                     SelectFirstRequest(root);
                     MarkDirty();
                     RebuildTree();
@@ -2493,6 +2698,7 @@ public sealed partial class WorkbenchStore : IDisposable
         _requests.AutoFormatResponse = Settings.AutoFormatResponse;
         _requests.SseThinkingPath = Settings.SseThinkingPath;
         _requests.SseContentPath = Settings.SseContentPath;
+        PostSharp.Services.AppLog.Reconfigure(Settings.LogDirectory, Settings.LogLevel);
         Persist();
     }
 

@@ -4,11 +4,11 @@
     <div class="modal environment-modal">
         <div class="modal-head">
             <div class="modal-title">
-                <Icon Document="@LucideIcons.Sun" Size="17px" />
+                <Icon Document="@AppIcons.Globe" Size="17px" />
                 <text>环境变量</text>
             </div>
             <div class="row-action" @onclick="Close" aria-label="关闭环境变量">
-                <Icon Document="@LucideIcons.X" Size="15px" />
+                <Icon Document="@AppIcons.X" Size="15px" />
             </div>
         </div>
 
@@ -17,7 +17,7 @@
                 <div class="env-list-head">
                     <text>环境</text>
                     <div class="row-action" @onclick="AddEnvironment" aria-label="新增环境">
-                        <Icon Document="@LucideIcons.Plus" Size="13px" />
+                        <Icon Document="@AppIcons.Plus" Size="13px" />
                     </div>
                 </div>
                 @foreach (var environment in S.Environments)
@@ -79,7 +79,7 @@
                                     AriaLabel="设为机密"
                                 />
                                 <div class="row-action" @onclick="() => RemoveRow(current, row)" aria-label="删除变量">
-                                    <Icon Document="@LucideIcons.X" Size="13px" />
+                                    <Icon Document="@AppIcons.X" Size="13px" />
                                 </div>
                             </div>
                         }

@@ -14,7 +14,7 @@
             <text>@(S.IsDirty.Value ? "未保存" : "已保存")</text>
         </div>
         <Button Class="ghost-button" @onclick="Save">
-            <Icon Document="@LucideIcons.Check" Size="14px" />
+            <Icon Document="@AppIcons.Check" Size="14px" />
             <text>保存</text>
         </Button>
     </div>
@@ -55,14 +55,14 @@
         @if (S.IsSending.Value)
         {
             <Button Class="send-button busy" @onclick="() => S.CancelSend()">
-                <Icon Document="@LucideIcons.X" Size="15px" />
+                <Icon Document="@AppIcons.X" Size="15px" />
                 <text>取消</text>
             </Button>
         }
         else
         {
             <Button Class="send-button" @onclick="Send">
-                <Icon Document="@LucideIcons.ArrowRight" Size="15px" />
+                <Icon Document="@AppIcons.ArrowRight" Size="15px" />
                 <text>发送</text>
             </Button>
         }
@@ -85,7 +85,7 @@
                 class="@ResponseToggleClass"
                 @onclick="() => S.IsResponseExpanded.Value = !S.IsResponseExpanded.Value"
             >
-                <Icon Document="@LucideIcons.LayoutDashboard" Size="13px" />
+                <Icon Document="@AppIcons.Play" Size="13px" />
                 <text>响应</text>
             </div>
         </div>
@@ -95,6 +95,15 @@
         @if (_tab.Value == 0)
         {
             <div class="rows-panel">
+                <div class="request-options">
+                    <CheckBox
+                        IsChecked="@R.FollowRedirects"
+                        IsCheckedChanged="OnFollowRedirectsChanged"
+                        AriaLabel="跟随重定向"
+                    />
+                    <text>跟随 3xx 重定向</text>
+                    <text class="muted">关闭后直接展示 3xx 状态、响应头与 Location。</text>
+                </div>
                 <div class="rows-head">
                     <text>键</text>
                     <text>值</text>
@@ -123,7 +132,7 @@
                             AriaLabel="参数值"
                         />
                         <div class="row-action" @onclick="() => RemoveRow(R.Params, row)" aria-label="删除该行">
-                            <Icon Document="@LucideIcons.X" Size="13px" />
+                            <Icon Document="@AppIcons.X" Size="13px" />
                         </div>
                     </div>
                 }
@@ -131,7 +140,7 @@
                 <div class="rows-foot">
                     <text>填写最后一行会自动新增一行；未启用的行不会发送。</text>
                     <Button Class="ghost-button small" @onclick="() => AddRow(R.Params)">
-                        <Icon Document="@LucideIcons.Plus" Size="13px" />
+                        <Icon Document="@AppIcons.Plus" Size="13px" />
                         <text>添加参数</text>
                     </Button>
                 </div>
@@ -142,7 +151,7 @@
             <div class="rows-panel">
                 <div class="auth-card">
                     <div class="auth-card-main">
-                        <Icon Document="@LucideIcons.Check" Size="15px" />
+                        <Icon Document="@AppIcons.Check" Size="15px" />
                         <div class="auth-card-text">
                             <text class="auth-title">@S.DescribeAuth(R)</text>
                             <text class="auth-sub">接受者：请求「@R.Name」；可覆盖上级集合的配置。</text>
@@ -187,7 +196,7 @@
                             AriaLabel="请求头值"
                         />
                         <div class="row-action" @onclick="() => RemoveRow(R.Headers, row)" aria-label="删除该行">
-                            <Icon Document="@LucideIcons.X" Size="13px" />
+                            <Icon Document="@AppIcons.X" Size="13px" />
                         </div>
                     </div>
                 }
@@ -195,7 +204,7 @@
                 <div class="rows-foot">
                     <text>同名请求头会提示重复；手写 Authorization 优先于授权配置。</text>
                     <Button Class="ghost-button small" @onclick="() => AddRow(R.Headers)">
-                        <Icon Document="@LucideIcons.Plus" Size="13px" />
+                        <Icon Document="@AppIcons.Plus" Size="13px" />
                         <text>添加请求头</text>
                     </Button>
                 </div>
@@ -395,7 +404,7 @@
                 @if (R.BodyMode == "None")
                 {
                     <div class="body-empty">
-                        <Icon Document="@LucideIcons.Copy" Size="22px" />
+                        <Icon Document="@AppIcons.Copy" Size="22px" />
                         <text>当前请求不发送请求体</text>
                         <text class="muted">切换到 JSON、文本或 GraphQL 后会显示编辑区。</text>
                     </div>
@@ -421,6 +430,77 @@
                         />
                     </div>
                 }
+                else if (R.BodyMode == "Multipart")
+                {
+                    <div class="multipart-panel">
+                        <div class="rows-head">
+                            <text>表单字段</text>
+                            <text>值</text>
+                        </div>
+                        <div class="rows-list">
+                            @foreach (var row in R.FormFields.ToList())
+                            {
+                                <div class="kv-row" @key="row.GetHashCode()">
+                                    <CheckBox
+                                        IsChecked="@row.IsEnabled"
+                                        IsCheckedChanged="value => SetEnabled(row, value)"
+                                        AriaLabel="启用该字段"
+                                    />
+                                    <TextBox
+                                        Class="kv-input"
+                                        Text="@row.Key"
+                                        TextChanged="value => SetKey(row, value)"
+                                        Watermark="field"
+                                        AriaLabel="字段名"
+                                    />
+                                    <TextBox
+                                        Class="kv-input"
+                                        Text="@row.Value"
+                                        TextChanged="value => SetValue(row, value)"
+                                        Watermark="value"
+                                        AriaLabel="字段值"
+                                    />
+                                    <div class="row-action" @onclick="() => RemoveRow(R.FormFields, row)" aria-label="删除字段">
+                                        <Icon Document="@AppIcons.X" Size="13px" />
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <div class="rows-foot">
+                            <text>表单字段随文件一起以 multipart/form-data 发送。</text>
+                            <Button Class="ghost-button small" @onclick="() => AddRow(R.FormFields)">
+                                <Icon Document="@AppIcons.Plus" Size="13px" />
+                                <text>添加字段</text>
+                            </Button>
+                        </div>
+                        <div class="upload-head">
+                            <text class="field-label">文件</text>
+                            <Button Class="ghost-button small" @onclick="PickUploadFiles">
+                                <Icon Document="@AppIcons.Upload" Size="13px" />
+                                <text>选择文件</text>
+                            </Button>
+                        </div>
+                        @if (R.UploadFiles.Count == 0)
+                        {
+                            <text class="muted">还没有文件；选择后会按字段名上传，可逐个改名。</text>
+                        }
+                        @foreach (var file in R.UploadFiles.ToList())
+                        {
+                            <div class="upload-row" @key="file.FilePath">
+                                <input
+                                    class="upload-field"
+                                    value="@file.FieldName"
+                                    @oninput="e => OnUploadField(file, e)"
+                                    aria-label="文件字段名"
+                                />
+                                <text class="upload-name">@file.DisplayLabel</text>
+                                <div class="row-action" @onclick="() => RemoveUpload(file)" aria-label="移除文件">
+                                    <Icon Document="@AppIcons.X" Size="13px" />
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
                 else
                 {
                     <TextBox
@@ -439,7 +519,7 @@
                 <div class="code-head">
                     <text class="muted">按当前环境解析变量后生成，可直接粘贴到终端执行。</text>
                     <Button Class="ghost-button small" @onclick="CopyCurl">
-                        <Icon Document="@LucideIcons.Copy" Size="13px" />
+                        <Icon Document="@AppIcons.Copy" Size="13px" />
                         <text>复制</text>
                     </Button>
                 </div>
@@ -463,7 +543,7 @@
                         }
                     </div>
                     <Button Class="ghost-button small" @onclick="CopyCode">
-                        <Icon Document="@LucideIcons.Copy" Size="13px" />
+                        <Icon Document="@AppIcons.Copy" Size="13px" />
                         <text>复制</text>
                     </Button>
                 </div>
@@ -630,6 +710,15 @@
                 }
             </div>
         }
+        else if (_tab.Value == 7 && R.HasOpenApiDoc)
+        {
+            <div class="code-panel">
+                <div class="code-head">
+                    <text class="muted">来自 OpenAPI 的接口文档 · 离线渲染</text>
+                </div>
+                <text class="code-block">@RenderDoc()</text>
+            </div>
+        }
     </div>
 </div>
 
@@ -654,17 +743,29 @@
         }
     }
 
-    static readonly (int Index, string Name)[] Tabs =
-    [
-        (0, "参数"),
-        (1, "请求头"),
-        (2, "授权"),
-        (3, "请求体"),
-        (4, "cURL"),
-        (5, "调用代码"),
-        (6, "协议"),
-    ];
-
+    (int Index, string Name)[] Tabs =>
+        R.HasOpenApiDoc
+            ?
+            [
+                (0, "参数"),
+                (1, "请求头"),
+                (2, "授权"),
+                (3, "请求体"),
+                (4, "cURL"),
+                (5, "调用代码"),
+                (6, "协议"),
+                (7, "接口文档"),
+            ]
+            :
+            [
+                (0, "参数"),
+                (1, "请求头"),
+                (2, "授权"),
+                (3, "请求体"),
+                (4, "cURL"),
+                (5, "调用代码"),
+                (6, "协议"),
+            ];
     static readonly string[] Locations = ["请求头", "查询参数"];
 
     string ResponseToggleClass =>
@@ -1174,6 +1275,60 @@
         S.MarkDirty();
     }
 
+    void OnFollowRedirectsChanged(bool? value)
+    {
+        R.FollowRedirects = value == true;
+        S.MarkDirty();
+    }
+
+    string RenderDoc() =>
+        R.OpenApiDoc is { } doc ? OpenApiMarkdownRenderer.Render(doc) : string.Empty;
+
+    async void PickUploadFiles()
+    {
+        if (Root?.StorageProvider is not { } provider)
+        {
+            S.ShowToast("当前宿主不支持文件选择");
+            return;
+        }
+
+        try
+        {
+            var files = await provider.OpenFilesAsync(
+                new AwAUI.Platform.FilePickerOptions
+                {
+                    Title = "选择上传文件",
+                    AllowMultiple = true,
+                }
+            );
+            if (files.Count == 0)
+            {
+                return;
+            }
+
+            S.AddUploadFiles(R, files.Select(file => file.Path));
+            _rowsVersion.Value++;
+            S.ShowToast($"已添加 {files.Count} 个文件");
+        }
+        catch (Exception exception)
+        {
+            Log.Warning(exception, "选择上传文件失败");
+            S.ShowToast($"选择文件失败：{exception.Message}");
+        }
+    }
+
+    void OnUploadField(UploadFileItem file, InputEvent e)
+    {
+        file.FieldName = string.IsNullOrWhiteSpace(e.Value) ? "file" : e.Value;
+        S.MarkDirty();
+    }
+
+    void RemoveUpload(UploadFileItem file)
+    {
+        S.RemoveUploadFile(R, file);
+        _rowsVersion.Value++;
+    }
+
     void OnAuthTypeChanged(int index)
     {
         S.SetAuthType(R, index);
@@ -1295,6 +1450,7 @@
             "Json" => "JSON",
             "Text" => "文本",
             "GraphQL" => "GraphQL",
+            "Multipart" => "表单上传",
             _ => mode,
         };
 }

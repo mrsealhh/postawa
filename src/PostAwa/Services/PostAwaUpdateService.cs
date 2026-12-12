@@ -69,6 +69,8 @@ public static class PostAwaUpdateService
             }
 
             var assets = release["assets"] as JsonArray ?? new JsonArray();
+            var runtime = RuntimeIdentifier;
+            var preferred = $"aot-{runtime}";
             JsonObject? selected = null;
             foreach (var node in assets)
             {
@@ -78,7 +80,7 @@ public static class PostAwaUpdateService
                 }
 
                 var name = asset["name"]?.ToString() ?? string.Empty;
-                if (name.Contains("aot-win-x64", StringComparison.OrdinalIgnoreCase))
+                if (name.Contains(preferred, StringComparison.OrdinalIgnoreCase))
                 {
                     selected = asset;
                     break;
@@ -86,8 +88,7 @@ public static class PostAwaUpdateService
 
                 if (
                     selected is null
-                    && name.Contains("win-x64", StringComparison.OrdinalIgnoreCase)
-                    && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                    && name.Contains($"-{runtime}.zip", StringComparison.OrdinalIgnoreCase)
                 )
                 {
                     selected = asset;
@@ -96,7 +97,7 @@ public static class PostAwaUpdateService
 
             if (selected is null)
             {
-                return Failure("最新发布中没有 win-x64 安装包。");
+                return Failure($"最新发布中没有 {runtime} 安装包。");
             }
 
             var available = IsNewer(CurrentVersion, latest);
@@ -180,12 +181,40 @@ public static class PostAwaUpdateService
         var extract = Path.Combine(root, "app");
         System.IO.Compression.ZipFile.ExtractToDirectory(zipPath, extract, overwriteFiles: true);
         File.Delete(zipPath);
-        if (!File.Exists(Path.Combine(extract, "PostAwa.exe")))
+        if (!File.Exists(Path.Combine(extract, ExecutableName)))
         {
-            throw new InvalidOperationException("更新包里没有 PostAwa.exe。");
+            throw new InvalidOperationException($"更新包里没有 {ExecutableName}。");
         }
 
         return extract;
+    }
+
+    /// <summary>当前平台的启动程序文件名。</summary>
+    public static string ExecutableName =>
+        OperatingSystem.IsWindows() ? "PostAwa.exe" : "PostAwa";
+
+    /// <summary>当前平台 RID，例如 win-x64 / linux-arm64 / osx-arm64。</summary>
+    public static string RuntimeIdentifier { get; } = ResolveRuntimeIdentifier();
+
+    private static string ResolveRuntimeIdentifier()
+    {
+        var os = OperatingSystem.IsWindows()
+            ? "win"
+            : OperatingSystem.IsLinux()
+                ? "linux"
+                : OperatingSystem.IsMacOS()
+                    ? "osx"
+                    : "unknown";
+        var architecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture
+            switch
+            {
+                System.Runtime.InteropServices.Architecture.X64 => "x64",
+                System.Runtime.InteropServices.Architecture.Arm64 => "arm64",
+                System.Runtime.InteropServices.Architecture.X86 => "x86",
+                System.Runtime.InteropServices.Architecture.Arm => "arm",
+                _ => "unknown",
+            };
+        return $"{os}-{architecture}";
     }
 
     /// <summary>启动一个等待当前进程退出的替换脚本，然后退出应用。</summary>
@@ -195,32 +224,60 @@ public static class PostAwaUpdateService
             Path.DirectorySeparatorChar,
             Path.AltDirectorySeparatorChar
         );
-        var script = Path.Combine(
-            Path.GetTempPath(),
-            $"postawa-update-{Guid.NewGuid():N}.ps1"
-        );
         var processId = Environment.ProcessId;
-        var content =
-            "$ErrorActionPreference = 'SilentlyContinue'\n"
-            + $"Wait-Process -Id {processId}\n"
-            + "Start-Sleep -Milliseconds 400\n"
-            + $"Copy-Item -Path '{Escape(stagingDirectory)}\\*' -Destination '{Escape(appDirectory)}' -Recurse -Force\n"
-            + $"Start-Process -FilePath '{Escape(appDirectory)}\\PostAwa.exe'\n"
-            + $"Remove-Item -LiteralPath '{Escape(stagingDirectory)}' -Recurse -Force\n"
-            + "Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force\n";
-        File.WriteAllText(script, content);
-        var start = new System.Diagnostics.ProcessStartInfo("powershell")
+        if (OperatingSystem.IsWindows())
         {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            Arguments =
-                $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{script}\"",
-        };
-        System.Diagnostics.Process.Start(start);
+            var script = Path.Combine(
+                Path.GetTempPath(),
+                $"postawa-update-{Guid.NewGuid():N}.ps1"
+            );
+            var content =
+                "$ErrorActionPreference = 'SilentlyContinue'\n"
+                + $"Wait-Process -Id {processId}\n"
+                + "Start-Sleep -Milliseconds 400\n"
+                + $"Copy-Item -Path '{EscapePowerShell(stagingDirectory)}\\*' -Destination '{EscapePowerShell(appDirectory)}' -Recurse -Force\n"
+                + $"Start-Process -FilePath '{EscapePowerShell(appDirectory)}\\PostAwa.exe'\n"
+                + $"Remove-Item -LiteralPath '{EscapePowerShell(stagingDirectory)}' -Recurse -Force\n"
+                + "Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force\n";
+            File.WriteAllText(script, content);
+            Start("powershell", $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{script}\"");
+        }
+        else
+        {
+            var script = Path.Combine(
+                Path.GetTempPath(),
+                $"postawa-update-{Guid.NewGuid():N}.sh"
+            );
+            var content =
+                "#!/bin/sh\n"
+                + $"while kill -0 {processId} 2>/dev/null; do sleep 0.2; done\n"
+                + "sleep 0.4\n"
+                + $"cp -R \"{EscapeShell(stagingDirectory)}\"/. \"{EscapeShell(appDirectory)}\"/\n"
+                + $"\"{EscapeShell(appDirectory)}/{ExecutableName}\" &\n"
+                + $"rm -rf \"{EscapeShell(stagingDirectory)}\"\n"
+                + "rm -f \"$0\"\n";
+            File.WriteAllText(script, content);
+            Start("/bin/sh", $"\"{script}\"");
+        }
+
         Environment.Exit(0);
     }
 
-    private static string Escape(string value) => value.Replace("'", "''");
+    private static void Start(string program, string arguments)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo(program)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            Arguments = arguments,
+        };
+        System.Diagnostics.Process.Start(start);
+    }
+
+    private static string EscapePowerShell(string value) => value.Replace("'", "''");
+
+    private static string EscapeShell(string value) =>
+        value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("$", "\\$").Replace("`", "\\`");
 
     private static PostAwaUpdateInfo Failure(string message) =>
         new(false, CurrentVersionText, null, null, null, 0, null, null, message);

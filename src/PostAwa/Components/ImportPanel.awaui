@@ -3,11 +3,11 @@
     <div class="modal import-modal">
         <div class="modal-head">
             <div class="modal-title">
-                <Icon Document="@LucideIcons.ArrowDown" Size="17px" />
+                <Icon Document="@AppIcons.ArrowDown" Size="17px" />
                 <text>导入请求</text>
             </div>
             <div class="row-action" @onclick="Close" aria-label="关闭导入">
-                <Icon Document="@LucideIcons.X" Size="15px" />
+                <Icon Document="@AppIcons.X" Size="15px" />
             </div>
         </div>
         <div class="modal-body">
@@ -20,7 +20,7 @@
             ></textarea>
             <div class="import-actions">
                 <Button Class="ghost-button small" @onclick="PickFile">
-                    <Icon Document="@LucideIcons.Folder" Size="13px" />
+                    <Icon Document="@AppIcons.Folder" Size="13px" />
                     <text>从文件选择</text>
                 </Button>
                 <text class="muted">支持 .json / .yaml / .har / .sh / .ps1 / .txt</text>
@@ -32,11 +32,18 @@
         </div>
         <div class="modal-foot">
             <text class="foot-hint">导入结果会追加到左侧集合，可继续编辑后再发送。</text>
+            @if (S.HasLastImport)
+            {
+                <Button Class="ghost-button" @onclick="GenerateSuite">
+                    <Icon Document="@AppIcons.ListChecks" Size="13px" />
+                    <text>生成套件</text>
+                </Button>
+            }
             <Button Class="ghost-button" @onclick="Close">
                 <text>关闭</text>
             </Button>
             <Button Class="primary-button" @onclick="Import">
-                <Icon Document="@LucideIcons.Check" Size="14px" />
+                <Icon Document="@AppIcons.Check" Size="14px" />
                 <text>导入</text>
             </Button>
         </div>
@@ -62,9 +69,10 @@
         {
             S.ShowToast(result);
             _content.Value = string.Empty;
-            Close();
         }
     }
+
+    void GenerateSuite() => S.CreateSuiteFromLastImport();
 
     async void PickFile()
     {
@@ -76,33 +84,48 @@
 
         try
         {
-            var file = await provider.OpenFileAsync(
+            var files = await provider.OpenFilesAsync(
                 new AwAUI.Platform.FilePickerOptions
                 {
-                    Title = "导入请求",
-                    AllowMultiple = false,
+                    Title = "批量导入请求",
+                    AllowMultiple = true,
                 }
             );
-            if (file is null)
+            if (files.Count == 0)
             {
                 return;
             }
 
-            await using var stream = await file.OpenReadAsync();
-            using var reader = new StreamReader(stream);
-            var content = await reader.ReadToEndAsync();
-            var result = S.ImportFromText(file.Name, content);
-            _message.Value = result;
-            if (result.StartsWith("已导入", StringComparison.Ordinal))
+            var imported = 0;
+            var failures = new List<string>();
+            foreach (var file in files)
             {
-                S.ShowToast(result);
-                Close();
+                await using var stream = await file.OpenReadAsync();
+                using var reader = new StreamReader(stream);
+                var content = await reader.ReadToEndAsync();
+                var result = S.ImportFromText(file.Name, content);
+                if (result.StartsWith("已导入", StringComparison.Ordinal))
+                {
+                    imported++;
+                }
+                else
+                {
+                    failures.Add($"{file.Name}：{result}");
+                }
+            }
+
+            _message.Value =
+                $"批量导入完成：{imported}/{files.Count} 个文件成功"
+                + (failures.Count > 0 ? "\n" + string.Join("\n", failures.Take(6)) : string.Empty);
+            _content.Value = string.Empty;
+            if (imported > 0)
+            {
+                S.ShowToast($"已导入 {imported} 个文件");
             }
         }
         catch (Exception exception)
         {
             _message.Value = $"读取文件失败：{exception.Message}";
-            S.LogImportFailure(exception);
         }
     }
 

@@ -3,7 +3,7 @@
 @if (S.Toast.Value.Length > 0)
 {
     <div class="toast" @key="S.ToastVersion.Value">
-        <Icon Document="@LucideIcons.CircleCheck" Size="15px" />
+        <Icon Document="@AppIcons.CircleCheck" Size="15px" />
         <text>@S.Toast.Value</text>
     </div>
 }

@@ -4,11 +4,11 @@
     <div class="modal settings-modal">
         <div class="modal-head">
             <div class="modal-title">
-                <Icon Document="@LucideIcons.Settings" Size="17px" />
+                <Icon Document="@AppIcons.Settings" Size="17px" />
                 <text>设置</text>
             </div>
             <div class="row-action" @onclick="Close" aria-label="关闭设置">
-                <Icon Document="@LucideIcons.X" Size="15px" />
+                <Icon Document="@AppIcons.X" Size="15px" />
             </div>
         </div>
 
@@ -84,6 +84,50 @@
                     <text class="setting-hint">主视图最多渲染 1500 行 JSON，超出部分保持纯文本。</text>
                 </div>
             </div>
+            <text class="section-title">日志与诊断</text>
+            <div class="setting-row">
+                <div class="setting-label">
+                    <text>日志目录</text>
+                    <text class="setting-hint">@S.Settings.LogDirectory</text>
+                </div>
+                <div class="setting-control">
+                    <input
+                        class="timeout-input wide"
+                        value="@S.Settings.LogDirectory"
+                        @oninput="OnLogDirectoryInput"
+                        aria-label="日志目录"
+                    />
+                </div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">
+                    <text>日志级别</text>
+                    <text class="setting-hint">Debug / Information / Warning / Error，保存后立即生效。</text>
+                </div>
+                <div class="setting-control">
+                    <ComboBox
+                        ItemsSource="@LogLevelsList"
+                        SelectedIndex="@LogLevelIndex"
+                        SelectedIndexChanged="OnLogLevelChanged"
+                        AriaLabel="日志级别"
+                    />
+                </div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">
+                    <text>大响应阈值</text>
+                    <text class="setting-hint">超过该大小（KB）时只展示预览并提示截断。</text>
+                </div>
+                <div class="setting-control">
+                    <input
+                        class="timeout-input wide"
+                        value="@S.Settings.LargeResponseThresholdKb.ToString()"
+                        @oninput="OnLargeResponseInput"
+                        aria-label="大响应阈值 KB"
+                    />
+                </div>
+            </div>
+
             <text class="section-title">更新</text>
             <div class="setting-row">
                 <div class="setting-label">
@@ -175,6 +219,30 @@
         if (int.TryParse(e.Value, out var seconds))
         {
             S.Settings.RequestTimeoutSeconds = Math.Clamp(seconds, 1, 3600);
+        }
+    }
+
+    static readonly string[] LogLevelsList = ["Debug", "Information", "Warning", "Error"];
+
+    int LogLevelIndex => Array.IndexOf(LogLevelsList, S.Settings.LogLevel) is var index && index >= 0
+        ? index
+        : 0;
+
+    void OnLogDirectoryInput(InputEvent e) => S.Settings.LogDirectory = e.Value;
+
+    void OnLogLevelChanged(int index)
+    {
+        if (index >= 0 && index < LogLevelsList.Length)
+        {
+            S.Settings.LogLevel = LogLevelsList[index];
+        }
+    }
+
+    void OnLargeResponseInput(InputEvent e)
+    {
+        if (int.TryParse(e.Value, out var kilobytes))
+        {
+            S.Settings.LargeResponseThresholdKb = Math.Clamp(kilobytes, 64, 65536);
         }
     }
 

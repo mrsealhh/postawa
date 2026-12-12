@@ -5,7 +5,7 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>PostAwa</RootNamespace>
-        <Version>1.1.0</Version>
+        <Version>1.2.0</Version>
         <AssemblyTitle>PostAwa</AssemblyTitle>
         <Description>PostSharp 的 AwAUI 复刻版：纯 C# 自绘接口调试工作台</Description>
         <AssemblyName>PostAwa</AssemblyName>
@@ -19,12 +19,10 @@
     <ItemGroup>
         <PackageReference Include="AwAUI" Version="0.2.4" />
         <PackageReference Include="AwAUI.Desktop" Version="0.2.4" />
-        <PackageReference Include="AwAUI.Desktop.Windows" Version="0.2.4" />
         <PackageReference Include="AwAUI.Markup" Version="0.2.4" />
         <PackageReference Include="AwAUI.Controls" Version="0.2.4" />
         <PackageReference Include="AwAUI.Themes.Fluent" Version="0.2.4" />
         <PackageReference Include="AwAUI.Mvvm" Version="0.2.4" />
-        <PackageReference Include="AwAUI.Icons.Lucide" Version="0.2.4" />
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
         <PackageReference Include="Google.Protobuf" Version="3.19.4" />
         <PackageReference Include="Grpc.Net.Client" Version="2.57.0" />
@@ -33,6 +31,19 @@
         <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
         <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.13" />
         <PackageReference Include="YamlDotNet" Version="16.3.0" />
+    </ItemGroup>
+
+    <!-- 平台后端按 RID 选择；无 RID 的日常构建跟随当前操作系统。 -->
+    <ItemGroup Condition="('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows'))) or '$(RuntimeIdentifier)' == 'win-x64' or '$(RuntimeIdentifier)' == 'win-arm64'">
+        <PackageReference Include="AwAUI.Desktop.Windows" Version="0.2.4" />
+    </ItemGroup>
+
+    <ItemGroup Condition="('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Linux'))) or '$(RuntimeIdentifier)' == 'linux-x64' or '$(RuntimeIdentifier)' == 'linux-arm64'">
+        <PackageReference Include="AwAUI.Desktop.Linux" Version="0.2.4" />
+    </ItemGroup>
+
+    <ItemGroup Condition="('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('OSX'))) or '$(RuntimeIdentifier)' == 'osx-x64' or '$(RuntimeIdentifier)' == 'osx-arm64'">
+        <PackageReference Include="AwAUI.Desktop.MacOS" Version="0.2.4" />
     </ItemGroup>
 
     <ItemGroup>

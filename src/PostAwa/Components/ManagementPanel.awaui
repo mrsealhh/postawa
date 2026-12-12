@@ -3,7 +3,7 @@
     <div class="modal management-modal">
         <div class="modal-head">
             <div class="modal-title">
-                <Icon Document="@LucideIcons.LayoutDashboard" Size="17px" />
+                <Icon Document="@AppIcons.Play" Size="17px" />
                 <text>管理层</text>
             </div>
             <div class="mgmt-tabs">
@@ -21,7 +21,7 @@
                 </div>
             </div>
             <div class="row-action" @onclick="Close" aria-label="关闭管理层">
-                <Icon Document="@LucideIcons.X" Size="15px" />
+                <Icon Document="@AppIcons.X" Size="15px" />
             </div>
         </div>
 
@@ -39,7 +39,7 @@
                                 aria-label="搜索审计"
                             />
                             <div class="row-action" @onclick="() => S.ClearAudit()" aria-label="清空审计">
-                                <Icon Document="@LucideIcons.X" Size="14px" />
+                                <Icon Document="@AppIcons.X" Size="14px" />
                             </div>
                         </div>
                         <div class="mgmt-rows">
@@ -104,7 +104,7 @@
                             @if (!string.IsNullOrEmpty(audit.Error))
                             {
                                 <div class="response-warning">
-                                    <Icon Document="@LucideIcons.TriangleAlert" Size="14px" />
+                                    <Icon Document="@AppIcons.TriangleAlert" Size="14px" />
                                     <text>@audit.Error</text>
                                 </div>
                             }
@@ -139,7 +139,7 @@
                         <div class="mgmt-toolbar">
                             <text class="mgmt-count">@S.Suites.Count 个套件</text>
                             <Button Class="ghost-button small" @onclick="NewSuite">
-                                <Icon Document="@LucideIcons.Plus" Size="13px" />
+                                <Icon Document="@AppIcons.Plus" Size="13px" />
                                 <text>新建</text>
                             </Button>
                         </div>
@@ -156,7 +156,7 @@
                                         <text class="mgmt-row-sub">@suite.Steps.Count 步 · @suite.LastSummary</text>
                                     </div>
                                     <div class="row-action" @onclick="() => S.DeleteSuite(suite)" aria-label="删除套件">
-                                        <Icon Document="@LucideIcons.X" Size="12px" />
+                                        <Icon Document="@AppIcons.X" Size="12px" />
                                     </div>
                                 </div>
                             }
@@ -188,7 +188,7 @@
                                     />
                                     <text class="muted">失败即停止</text>
                                     <Button Class="ghost-button small" @onclick="() => S.AddCurrentRequestToSuite()">
-                                        <Icon Document="@LucideIcons.Plus" Size="13px" />
+                                        <Icon Document="@AppIcons.Plus" Size="13px" />
                                         <text>加入当前请求</text>
                                     </Button>
                                     @if (S.IsRunningSuite.Value)
@@ -200,7 +200,7 @@
                                     else
                                     {
                                         <Button Class="primary-button small" @onclick="() => RunSuite(activeSuite)">
-                                            <Icon Document="@LucideIcons.ArrowRight" Size="13px" />
+                                            <Icon Document="@AppIcons.ArrowRight" Size="13px" />
                                             <text>运行套件</text>
                                         </Button>
                                     }
@@ -225,9 +225,18 @@
                                 <Button Class="ghost-button small" @onclick="() => CompareRuns(activeSuite)">
                                     <text>对比最近两次</text>
                                 </Button>
-                                <Button Class="ghost-button small" @onclick="() => CopyReport(activeSuite)">
-                                    <Icon Document="@LucideIcons.Copy" Size="13px" />
-                                    <text>复制 Markdown 报告</text>
+                                <Button Class="ghost-button small" @onclick="() => CopyMarkdown(activeSuite)">
+                                    <Icon Document="@AppIcons.Copy" Size="13px" />
+                                    <text>Markdown</text>
+                                </Button>
+                                <Button Class="ghost-button small" @onclick="() => CopyHtml(activeSuite)">
+                                    <text>HTML</text>
+                                </Button>
+                                <Button Class="ghost-button small" @onclick="() => CopyJunit(activeSuite)">
+                                    <text>JUnit</text>
+                                </Button>
+                                <Button Class="ghost-button small" @onclick="() => CopyJson(activeSuite)">
+                                    <text>JSON</text>
                                 </Button>
                             </div>
 
@@ -297,7 +306,7 @@
                                         <div class="workflow-edge" @key="edge.Edge">
                                             <text class="workflow-edge-label">@edge.Label</text>
                                             <div class="row-action" @onclick="() => S.RemoveWorkflowEdge(activeSuite, edge.Edge)" aria-label="移除依赖">
-                                                <Icon Document="@LucideIcons.X" Size="12px" />
+                                                <Icon Document="@AppIcons.X" Size="12px" />
                                             </div>
                                         </div>
                                     }
@@ -332,7 +341,7 @@
                                         AriaLabel="边条件"
                                     />
                                     <Button Class="ghost-button small" @onclick="() => AddEdge(activeSuite)">
-                                        <Icon Document="@LucideIcons.Plus" Size="13px" />
+                                        <Icon Document="@AppIcons.Plus" Size="13px" />
                                         <text>添加依赖</text>
                                     </Button>
                                 </div>
@@ -347,7 +356,7 @@
                                         <text class="suite-step-name">@step.RequestName</text>
                                         <text class="suite-step-expect">期望 @(step.ExpectedStatus?.ToString() ?? "—")</text>
                                         <div class="row-action" @onclick="() => S.RemoveSuiteStep(activeSuite, step)" aria-label="移除步骤">
-                                            <Icon Document="@LucideIcons.X" Size="12px" />
+                                            <Icon Document="@AppIcons.X" Size="12px" />
                                         </div>
                                     </div>
                                 }
@@ -390,7 +399,7 @@
                                         <div class="mapping-row" @key="mapping">
                                             <text class="mapping-label">@MappingLabel(activeSuite, mapping)</text>
                                             <div class="row-action" @onclick="() => RemoveMapping(selectedStep, mapping)" aria-label="移除映射">
-                                                <Icon Document="@LucideIcons.X" Size="12px" />
+                                                <Icon Document="@AppIcons.X" Size="12px" />
                                             </div>
                                         </div>
                                     }
@@ -418,7 +427,7 @@
                                     <input class="mapping-input" value="@_mapTargetPath.Value" @oninput="OnMapTargetPath" placeholder="Authorization" aria-label="目标字段" />
                                     <input class="mapping-input" value="@_mapTemplate.Value" @oninput="OnMapTemplate" placeholder="Bearer {value}" aria-label="映射模板" />
                                     <Button Class="ghost-button small" @onclick="() => AddMapping(activeSuite, selectedStep)">
-                                        <Icon Document="@LucideIcons.Plus" Size="13px" />
+                                        <Icon Document="@AppIcons.Plus" Size="13px" />
                                         <text>添加映射</text>
                                     </Button>
                                 </div>
@@ -479,65 +488,7 @@
             }
             else if (S.ManagementTab.Value == "流水线")
             {
-                <div class="mgmt-pipeline">
-                    <div class="mgmt-toolbar">
-                        <text class="mgmt-count">YAML / JSON 流水线 · 使用当前环境变量与 baseUrl</text>
-                        <div class="detail-actions">
-                            <Button Class="ghost-button small" @onclick="() => S.ResetPipelineDraft()">
-                                <text>示例</text>
-                            </Button>
-                            @if (S.IsPipelineRunning.Value)
-                            {
-                                <Button Class="ghost-button small" @onclick="() => S.IsPipelineRunning.Value = false">
-                                    <text>运行中…</text>
-                                </Button>
-                            }
-                            else
-                            {
-                                <Button Class="primary-button small" @onclick="RunPipeline">
-                                    <Icon Document="@LucideIcons.ArrowRight" Size="13px" />
-                                    <text>运行流水线</text>
-                                </Button>
-                            }
-                        </div>
-                    </div>
-                    <textarea
-                        class="pipeline-editor"
-                        value="@S.PipelineDraft.Value"
-                        @oninput="OnPipelineInput"
-                        aria-label="流水线定义"
-                    ></textarea>
-                    @if (S.PipelineMessage.Value.Length > 0)
-                    {
-                        <text class="suite-message">@S.PipelineMessage.Value</text>
-                    }
-                    @if (S.PipelineResult.Value is { } result)
-                    {
-                        <div class="pipeline-results">
-                            @foreach (var pipelineCase in result.Cases)
-                            {
-                                <div class="pipeline-case" @key="pipelineCase.Index">
-                                    <span class="@CaseStatusClass(pipelineCase.Passed)">@(pipelineCase.Passed ? "通过" : "失败")</span>
-                                    <text class="pipeline-case-label">@pipelineCase.Label</text>
-                                    <text class="muted">@pipelineCase.ElapsedMs ms</text>
-                                </div>
-                                @foreach (var step in pipelineCase.Steps)
-                                {
-                                    <div class="pipeline-step" @key="step.Name">
-                                        <span class="@MethodClass(step.Method)">@step.Method</span>
-                                        <text class="suite-step-name">@step.Name</text>
-                                        <text class="suite-step-expect">@(step.StatusCode?.ToString() ?? "—") · @step.ElapsedMs ms</text>
-                                        <span class="@CaseStatusClass(step.Passed)">@(step.Passed ? "通过" : "失败")</span>
-                                    </div>
-                                    @if (!string.IsNullOrEmpty(step.Error))
-                                    {
-                                        <text @key="step.GetHashCode() + 1" class="suite-error">@step.Error</text>
-                                    }
-                                }
-                            }
-                        </div>
-                    }
-                </div>
+                <PipelineCenter S="@S" />
             }
             else
             {
@@ -724,9 +675,9 @@
             _diff.Value is { } diff ? diff.Conclusion : "至少运行两次才能对比。";
     }
 
-    async void CopyReport(TestSuite suite)
+    async void CopyReport(TestSuite suite, string format)
     {
-        var report = S.BuildSuiteReport(suite);
+        var report = S.BuildSuiteReport(suite, format);
         if (report.Length == 0)
         {
             S.SuiteMessage.Value = "还没有可导出的运行结果。";
@@ -736,9 +687,17 @@
         if (Root?.Input?.Clipboard is { } clipboard)
         {
             await clipboard.SetTextAsync(report);
-            S.ShowToast("Markdown 报告已复制");
+            S.ShowToast($"{format} 报告已复制");
         }
     }
+
+    void CopyMarkdown(TestSuite suite) => CopyReport(suite, "markdown");
+
+    void CopyHtml(TestSuite suite) => CopyReport(suite, "html");
+
+    void CopyJunit(TestSuite suite) => CopyReport(suite, "junit");
+
+    void CopyJson(TestSuite suite) => CopyReport(suite, "json");
 
     TestStep? StepFor(TestSuite suite, SuiteWorkflowNode node) =>
         suite.Steps.FirstOrDefault(step => step.Id == node.StepId);
@@ -889,16 +848,6 @@
     void ShowPipelines()
     {
         S.ManagementTab.Value = "流水线";
-    }
-
-    void OnPipelineInput(InputEvent e)
-    {
-        S.PipelineDraft.Value = e.Value;
-    }
-
-    async void RunPipeline()
-    {
-        await S.RunPipelineAsync();
     }
 
     void ShowAudit()

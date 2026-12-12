@@ -13,14 +13,14 @@
                 class="@(!S.IsStackedLayout.Value ? "mini-toggle active" : "mini-toggle")"
                 @onclick="() => S.IsStackedLayout.Value = false"
             >
-                <Icon Document="@LucideIcons.LayoutDashboard" Size="13px" />
+                <Icon Document="@AppIcons.Play" Size="13px" />
                 <text>左右</text>
             </div>
             <div
                 class="@(S.IsStackedLayout.Value ? "mini-toggle active" : "mini-toggle")"
                 @onclick="() => S.IsStackedLayout.Value = true"
             >
-                <Icon Document="@LucideIcons.MoreHorizontal" Size="13px" />
+                <Icon Document="@AppIcons.Ellipsis" Size="13px" />
                 <text>上下</text>
             </div>
         </div>

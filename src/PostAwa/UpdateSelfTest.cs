@@ -74,15 +74,15 @@ internal static class UpdateSelfTest
         var staged = await PostAwaUpdateService
             .StageAsync(info with { Available = true })
             .ConfigureAwait(false);
-        var executable = Path.Combine(staged, "PostAwa.exe");
+        var executable = Path.Combine(staged, PostAwaUpdateService.ExecutableName);
         if (!File.Exists(executable))
         {
-            Console.WriteLine("UPDATER SELFTEST FAIL: 解压后没有 PostAwa.exe");
+            Console.WriteLine($"UPDATER SELFTEST FAIL: 解压后没有 {PostAwaUpdateService.ExecutableName}");
             return 1;
         }
 
         var size = new FileInfo(executable).Length;
-        Console.WriteLine($"UPDATER STAGE: {staged} · PostAwa.exe {size / 1024d / 1024d:F2}MB");
+        Console.WriteLine($"UPDATER STAGE: {staged} · {PostAwaUpdateService.ExecutableName} {size / 1024d / 1024d:F2}MB");
         try
         {
             Directory.Delete(Path.GetDirectoryName(staged) ?? staged, recursive: true);

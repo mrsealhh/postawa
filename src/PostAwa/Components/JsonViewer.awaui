@@ -1,6 +1,6 @@
 <div class="json-viewer">
     <div class="json-search">
-        <Icon Document="@LucideIcons.Search" Size="13px" />
+        <Icon Document="@AppIcons.Search" Size="13px" />
         <input
             value="@_query.Value"
             @oninput="OnQuery"

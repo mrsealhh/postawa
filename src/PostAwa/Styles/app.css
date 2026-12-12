@@ -1656,6 +1656,8 @@
     width: 1120px;
     height: 700px;
     max-height: 88%;
+    min-width: 0;
+    overflow: hidden;
 }
 
 .mgmt-tabs {
@@ -2431,4 +2433,389 @@
     color: var(--app-accent-text);
     font-size: 12px;
     box-shadow: 0 10px 26px rgba(15, 15, 20, 0.22);
+}
+
+/* ---------- 流水线中心 ---------- */
+.pipeline-center {
+    display: flex;
+    flex-direction: row;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    gap: 12px;
+    padding: 4px 14px 12px 14px;
+}
+
+.pipeline-files {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    width: 220px;
+    min-height: 0;
+    gap: 6px;
+    padding-right: 10px;
+    border-right: 1px solid var(--app-border);
+}
+
+.pipeline-search {
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    background-color: var(--app-bg);
+    color: var(--app-text);
+    font-size: 12px;
+}
+
+.pipeline-file-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.pipeline-file {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: var(--app-radius);
+    cursor: pointer;
+}
+
+.pipeline-file:hover {
+    background-color: var(--app-surface-muted);
+}
+
+.pipeline-file.active {
+    background-color: var(--app-surface-raised);
+    border: 1px solid var(--app-border-strong);
+}
+
+.pipeline-file-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    gap: 1px;
+}
+
+.pipeline-file-name {
+    font-size: 12px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pipeline-file-time {
+    font-size: 10px;
+    color: var(--app-text-muted);
+}
+
+.pipeline-empty {
+    padding: 8px;
+    font-size: 11px;
+}
+
+.pipeline-template {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 7px 8px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    cursor: pointer;
+}
+
+.pipeline-template:hover {
+    background-color: var(--app-surface-muted);
+}
+
+.pipeline-template-name {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.pipeline-template-desc {
+    font-size: 10.5px;
+    line-height: 15px;
+    color: var(--app-text-muted);
+}
+
+.pipeline-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    gap: 8px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.pipeline-name {
+    width: 200px;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    background-color: var(--app-bg);
+    color: var(--app-text);
+    font-size: 12px;
+}
+
+.pipeline-main .mgmt-toolbar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    min-width: 0;
+    justify-content: flex-start;
+}
+
+.pipeline-main .pipeline-editor {
+    flex: none;
+    height: 34vh;
+    min-height: 180px;
+    max-height: 340px;
+    resize: none;
+}
+
+.pipeline-canvas {
+    position: relative;
+    flex: none;
+    height: 300px;
+    max-height: 46vh;
+    border: 1px dashed var(--app-border-strong);
+    border-radius: var(--app-radius);
+    background-color: var(--app-surface-muted);
+    overflow: auto;
+}
+
+.pipeline-edge {
+    position: absolute;
+    height: 1px;
+    background-color: var(--app-border-strong);
+    transform-origin: 0 0;
+}
+
+.pipeline-node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 200px;
+    height: 60px;
+    padding: 8px 10px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    background-color: var(--app-surface-raised);
+    cursor: grab;
+}
+
+.pipeline-node.group {
+    border-style: dashed;
+    background-color: var(--app-bg);
+}
+
+.pipeline-node.ok {
+    border-color: var(--app-success);
+}
+
+.pipeline-node.bad {
+    border-color: var(--app-danger);
+}
+
+.pipeline-node.selected {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 1px;
+}
+
+.pipeline-node-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.pipeline-node-kind {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--app-text-muted);
+}
+
+.pipeline-node-label {
+    font-size: 11.5px;
+    line-height: 15px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pipeline-inspector {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    background-color: var(--app-surface-muted);
+}
+
+.pipeline-inspector-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.pipeline-inspector-row input {
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    background-color: var(--app-bg);
+    color: var(--app-text);
+    font-size: 12px;
+}
+
+.pipeline-inspector-row input:nth-of-type(1) {
+    width: 150px;
+}
+
+.pipeline-inspector-row input:nth-of-type(2) {
+    width: 90px;
+}
+
+.pipeline-inspector-row input:nth-of-type(3) {
+    width: 100px;
+}
+
+.pipeline-inspector-row input:nth-of-type(4) {
+    flex: 1;
+    min-width: 220px;
+}
+/* ---------- 请求体 multipart / 重定向 ---------- */
+.request-options {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 2px 8px 2px;
+    font-size: 12px;
+}
+
+.multipart-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    gap: 6px;
+    overflow-y: auto;
+}
+
+.upload-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 2px 2px 2px;
+}
+
+.upload-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    background-color: var(--app-bg);
+}
+
+.upload-field {
+    width: 120px;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid var(--app-border);
+    border-radius: 6px;
+    background-color: var(--app-bg);
+    color: var(--app-text);
+    font-size: 12px;
+}
+
+.upload-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+}
+/* ---------- Cookie 管理 ---------- */
+.cookie-modal {
+    width: 640px;
+    max-height: 70%;
+}
+
+.cookie-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+}
+
+.cookie-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cookie-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+}
+
+.cookie-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    gap: 2px;
+}
+
+.cookie-name {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.cookie-value {
+    font-family: var(--app-code-font);
+    font-size: 11px;
+    color: var(--app-text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cookie-meta {
+    font-size: 10.5px;
+    color: var(--app-text-muted);
+}
+
+.cookie-flags {
+    font-size: 10.5px;
+    color: var(--app-text-muted);
+}
+.response-warning {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-top: 1px solid var(--app-border);
+    background-color: var(--app-surface-muted);
+    color: var(--app-warning);
+    font-size: 11.5px;
 }

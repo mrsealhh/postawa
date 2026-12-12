@@ -3,11 +3,11 @@
     <div class="modal mcp-modal">
         <div class="modal-head">
             <div class="modal-title">
-                <Icon Document="@LucideIcons.RefreshCw" Size="17px" />
+                <Icon Document="@AppIcons.RefreshCw" Size="17px" />
                 <text>MCP 接入</text>
             </div>
             <div class="row-action" @onclick="Close" aria-label="关闭 MCP 面板">
-                <Icon Document="@LucideIcons.X" Size="15px" />
+                <Icon Document="@AppIcons.X" Size="15px" />
             </div>
         </div>
 
@@ -29,7 +29,7 @@
                 <text class="mcp-label">端点</text>
                 <text class="code-inline">@S.McpEndpoint.Value</text>
                 <Button Class="ghost-button small" @onclick="CopyEndpoint">
-                    <Icon Document="@LucideIcons.Copy" Size="13px" />
+                    <Icon Document="@AppIcons.Copy" Size="13px" />
                     <text>复制</text>
                 </Button>
             </div>
@@ -78,7 +78,7 @@
                         <text>@(_showToken.Value ? "隐藏" : "显示")</text>
                     </Button>
                     <Button Class="ghost-button small" @onclick="CopyToken">
-                        <Icon Document="@LucideIcons.Copy" Size="13px" />
+                        <Icon Document="@AppIcons.Copy" Size="13px" />
                         <text>复制</text>
                     </Button>
                 </div>
@@ -116,7 +116,7 @@
                 <CheckBox IsChecked="@_allowAdmin.Value" IsCheckedChanged="value => _allowAdmin.Value = value == true" AriaLabel="允许管理" />
                 <text class="muted">管理</text>
                 <Button Class="ghost-button small" @onclick="CreateToken">
-                    <Icon Document="@LucideIcons.Plus" Size="13px" />
+                    <Icon Document="@AppIcons.Plus" Size="13px" />
                     <text>签发令牌</text>
                 </Button>
             </div>
@@ -126,7 +126,7 @@
                     <text class="mcp-label">新令牌</text>
                     <text class="code-inline">@created.Token</text>
                     <Button Class="ghost-button small" @onclick="CopyCreatedToken">
-                        <Icon Document="@LucideIcons.Copy" Size="13px" />
+                        <Icon Document="@AppIcons.Copy" Size="13px" />
                         <text>复制</text>
                     </Button>
                 </div>
@@ -137,7 +137,7 @@
             <text class="code-block mcp-config">@S.McpConfigSample</text>
             <div class="mcp-config-actions">
                 <Button Class="ghost-button small" @onclick="CopyConfig">
-                    <Icon Document="@LucideIcons.Copy" Size="13px" />
+                    <Icon Document="@AppIcons.Copy" Size="13px" />
                     <text>复制配置</text>
                 </Button>
             </div>

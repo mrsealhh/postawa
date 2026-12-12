@@ -48,6 +48,8 @@ if (!instanceGuard.IsAcquired)
     return 0;
 }
 
+PostSharp.Services.AppLog.Initialize(null);
+
 var preferGpu = Array.IndexOf(arguments, "--software") < 0;
 
 return AwAppBuilder
@@ -553,6 +555,43 @@ namespace PostAwa
             var pipelinePassed = store.PipelineResult.Value?.Passed == true;
             Console.WriteLine($"SELFTEST PIPELINE: {store.PipelineMessage.Value}");
 
+            store.ApplyPipelineTemplate("CI 冒烟");
+            store.BuildPipelineGraph();
+            var graphPassed =
+                store.PipelineHasGraph.Value
+                && store.PipelineNodes.Count == 2
+                && store.PipelineEdges.Count == 1;
+            var firstNode = store.PipelineNodes.FirstOrDefault(node => node.RequestIndex == 0);
+            if (firstNode is not null)
+            {
+                store.SelectPipelineNode(firstNode);
+                store.PipelineNodeUrl.Value = "/api/users/1";
+                store.UpdatePipelineNode();
+            }
+
+            var editPassed = store.PipelineDraft.Value.Contains(
+                "/api/users/1",
+                StringComparison.Ordinal
+            );
+            store.SavePipeline();
+            var savedPath = Path.Combine(
+                PostSharp.Services.AppPaths.PipelineDirectory,
+                $"{store.PipelineName.Value}.yaml"
+            );
+            var savePassed = File.Exists(savedPath);
+            var suiteFromImport = store.HasLastImport;
+            if (suiteFromImport)
+            {
+                store.CreateSuiteFromLastImport();
+            }
+
+            var suiteFromImportPassed =
+                suiteFromImport && store.SelectedSuite.Value?.Steps.Count > 0;
+            Console.WriteLine(
+                $"SELFTEST PIPELINE CENTER: graph={graphPassed} edit={editPassed} "
+                    + $"save={savePassed} importSuite={suiteFromImportPassed}"
+            );
+
             var openApi = store.ImportFromText(
                 "selftest-openapi.json",
                 """
@@ -580,6 +619,10 @@ namespace PostAwa
                 && dagPassed
                 && mappingPassed
                 && pipelinePassed
+                && graphPassed
+                && editPassed
+                && savePassed
+                && suiteFromImportPassed
                 && openApi.StartsWith("已导入 OpenAPI", StringComparison.Ordinal);
             Console.WriteLine(passed ? "SELFTEST OK" : "SELFTEST FAIL");
             if (passed)

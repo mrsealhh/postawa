@@ -23,11 +23,19 @@
                 }
             </div>
             <Button Class="ghost-button small" @onclick="CopyBody">
-                <Icon Document="@LucideIcons.Copy" Size="13px" />
+                <Icon Document="@AppIcons.Copy" Size="13px" />
                 <text>复制</text>
             </Button>
         }
     </div>
+
+    @if (S.Response.Value is { IsTruncated: true } truncated)
+    {
+        <div class="response-warning">
+            <Icon Document="@AppIcons.TriangleAlert" Size="13px" />
+            <text>响应超过 8 MB，已截断显示（已接收 @truncated.SizeText）；复制与审计也只包含截断后的内容。</text>
+        </div>
+    }
 
     <div class="response-content">
         @if (S.IsSending.Value)
@@ -41,7 +49,7 @@
         else if (S.SendError.Value.Length > 0 && S.Response.Value is null)
         {
             <div class="response-error">
-                <Icon Document="@LucideIcons.OctagonX" Size="26px" />
+                <Icon Document="@AppIcons.CircleX" Size="26px" />
                 <text class="error-title">请求失败</text>
                 <text class="error-message">@S.SendError.Value</text>
                 <text class="muted">检查地址、网络与代理设置后重试；错误详情同时写入日志。</text>
@@ -51,7 +59,7 @@
         {
             <div class="response-empty">
                 <div class="empty-icon">
-                    <Icon Document="@LucideIcons.Folder" Size="26px" />
+                    <Icon Document="@AppIcons.Folder" Size="26px" />
                 </div>
                 <text class="empty-title">还没有响应</text>
                 <text class="empty-hint">点击「发送」执行请求。默认示例请求已指向内置 Mock 服务，不需要联网。</text>
@@ -117,7 +125,7 @@
             @if (response.Error.Length > 0)
             {
                 <div class="response-warning">
-                    <Icon Document="@LucideIcons.TriangleAlert" Size="14px" />
+                    <Icon Document="@AppIcons.TriangleAlert" Size="14px" />
                     <text>@response.Error</text>
                 </div>
             }

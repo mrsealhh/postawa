@@ -2,22 +2,22 @@
 <div class="sidebar">
     <div class="sidebar-toolbar">
         <Button Class="ghost-button" @onclick="() => S.NewCollection()">
-            <Icon Document="@LucideIcons.Folder" Size="15px" />
+            <Icon Document="@AppIcons.Folder" Size="15px" />
             <text>新建集合</text>
         </Button>
         <Button Class="ghost-button" @onclick="() => S.NewRequest()">
-            <Icon Document="@LucideIcons.Plus" Size="15px" />
+            <Icon Document="@AppIcons.Plus" Size="15px" />
             <text>新建请求</text>
         </Button>
         <Button Class="ghost-button" @onclick="() => S.IsImportOpen.Value = true">
-            <Icon Document="@LucideIcons.ArrowDown" Size="15px" />
+            <Icon Document="@AppIcons.ArrowDown" Size="15px" />
             <text>导入</text>
         </Button>
     </div>
 
     <div class="sidebar-search">
         <div class="search-box">
-            <Icon Document="@LucideIcons.Search" Size="14px" />
+            <Icon Document="@AppIcons.Search" Size="14px" />
             <input
                 value="@S.Filter.Value"
                 @oninput="OnFilterInput"
@@ -62,7 +62,7 @@
                     <div class="tree-chevron" @onclick="() => Toggle(row)">
                         <text>@row.Chevron</text>
                     </div>
-                    <Icon Document="@LucideIcons.Folder" Size="14px" />
+                    <Icon Document="@AppIcons.Folder" Size="14px" />
                     @if (S.EditingNodeId.Value == row.Id)
                     {
                         <input
@@ -80,10 +80,19 @@
                         <span class="tree-count">@row.RequestCount</span>
                         <div class="row-actions">
                             <div class="row-action" @onclick="() => S.StartRename(row.Id, row.Name)" aria-label="重命名">
-                                <Icon Document="@LucideIcons.Ellipsis" Size="12px" />
+                                <Icon Document="@AppIcons.Ellipsis" Size="12px" />
+                            </div>
+                            <div class="row-action" @onclick="() => SubCollection(row)" aria-label="新建子集合">
+                                <Icon Document="@AppIcons.Plus" Size="12px" />
+                            </div>
+                            <div class="row-action" @onclick="() => CopyCollection(row)" aria-label="复制集合">
+                                <Icon Document="@AppIcons.Copy" Size="12px" />
                             </div>
                             <div class="row-action" @onclick="() => Favorite(row)" aria-label="收藏">
-                                <Icon Document="@(row.IsFavorite ? LucideIcons.ThumbsDown : LucideIcons.ThumbsUp)" Size="12px" />
+                                <Icon Document="@(row.IsFavorite ? AppIcons.ThumbsDown : AppIcons.ThumbsUp)" Size="12px" />
+                            </div>
+                            <div class="row-action" @onclick="() => Delete(row)" aria-label="删除集合">
+                                <Icon Document="@AppIcons.X" Size="12px" />
                             </div>
                         </div>
                     }
@@ -94,10 +103,13 @@
                     <text class="tree-name request">@row.Name</text>
                     <div class="row-actions">
                         <div class="row-action" @onclick="() => S.StartRename(row.Id, row.Name)" aria-label="重命名">
-                            <Icon Document="@LucideIcons.Ellipsis" Size="12px" />
+                            <Icon Document="@AppIcons.Ellipsis" Size="12px" />
+                        </div>
+                        <div class="row-action" @onclick="() => CopyRequest(row)" aria-label="复制请求">
+                            <Icon Document="@AppIcons.Copy" Size="12px" />
                         </div>
                         <div class="row-action" @onclick="() => Delete(row)" aria-label="删除">
-                            <Icon Document="@LucideIcons.X" Size="12px" />
+                            <Icon Document="@AppIcons.X" Size="12px" />
                         </div>
                     </div>
                 }
@@ -113,7 +125,7 @@
                 <span class="history-count">@S.HistoryCount.Value</span>
             </div>
             <div class="row-action" @onclick="() => S.ClearHistory()" aria-label="清空历史">
-                <Icon Document="@LucideIcons.X" Size="13px" />
+                <Icon Document="@AppIcons.X" Size="13px" />
             </div>
         </div>
 
@@ -216,6 +228,35 @@
         {
             S.SelectRequest(request, persist: false);
             S.DeleteSelected();
+        }
+        else if (row.Collection is { } collection)
+        {
+            S.SelectCollection(collection, persist: false);
+            S.DeleteCollection(collection);
+        }
+    }
+
+    void SubCollection(TreeRow row)
+    {
+        if (row.Collection is { } collection)
+        {
+            S.NewChildCollection(collection);
+        }
+    }
+
+    void CopyCollection(TreeRow row)
+    {
+        if (row.Collection is { } collection)
+        {
+            S.DuplicateCollection(collection);
+        }
+    }
+
+    void CopyRequest(TreeRow row)
+    {
+        if (row.Request is { } request)
+        {
+            S.DuplicateRequest(request);
         }
     }
 

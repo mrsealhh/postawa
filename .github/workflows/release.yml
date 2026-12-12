@@ -1,0 +1,123 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build, for example v1.2.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: AOT ${{ matrix.rid }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: macos-13
+            rid: osx-x64
+          - os: macos-14
+            rid: osx-arm64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install Linux native toolchain
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang zlib1g-dev libfontconfig1 xvfb
+
+      - name: Publish NativeAOT
+        shell: bash
+        run: |
+          dotnet publish src/PostAwa/PostAwa.csproj \
+            -c Release \
+            -r ${{ matrix.rid }} \
+            -p:PublishAot=true \
+            -p:StripSymbols=true \
+            -o out/${{ matrix.rid }}
+
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "out/${{ matrix.rid }}/PostAwa.exe" --selftest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Smoke test (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          chmod +x "out/${{ matrix.rid }}/PostAwa"
+          xvfb-run -a "out/${{ matrix.rid }}/PostAwa" --selftest
+
+      - name: Smoke test (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          chmod +x "out/${{ matrix.rid }}/PostAwa"
+          "out/${{ matrix.rid }}/PostAwa" --selftest
+
+      - name: Package (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          version="${{ github.event.inputs.tag || github.ref_name }}"
+          version="${version#v}"
+          mkdir -p dist/pkg
+          cp -R "out/${{ matrix.rid }}/." dist/pkg/
+          rm -f dist/pkg/*.pdb
+          cp LICENSE README.md dist/pkg/
+          (cd dist/pkg && zip -r "../PostAwa-${version}-aot-${{ matrix.rid }}.zip" .)
+          ls -lh dist/*.zip
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = "${{ github.event.inputs.tag || github.ref_name }}".TrimStart('v')
+          New-Item -ItemType Directory -Force dist/pkg | Out-Null
+          Copy-Item "out/${{ matrix.rid }}/*" dist/pkg -Recurse
+          Remove-Item dist/pkg/*.pdb -ErrorAction SilentlyContinue
+          Copy-Item LICENSE,README.md dist/pkg
+          Compress-Archive -Path dist/pkg/* -DestinationPath "dist/PostAwa-$version-aot-${{ matrix.rid }}.zip" -Force
+          Get-ChildItem dist/*.zip | Select-Object Name,Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: postawa-${{ matrix.rid }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  publish:
+    name: Attach assets to release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          files: dist/*.zip
+          fail_on_unmatched_files: true

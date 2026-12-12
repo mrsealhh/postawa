@@ -10,7 +10,7 @@
                 <text>PostAwa</text>
             </div>
             <div class="row-action" @onclick="Close" aria-label="关闭关于">
-                <Icon Document="@LucideIcons.X" Size="15px" />
+                <Icon Document="@AppIcons.X" Size="15px" />
             </div>
         </div>
         <div class="modal-body about-body">

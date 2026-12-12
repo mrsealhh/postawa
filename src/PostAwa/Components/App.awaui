@@ -25,17 +25,17 @@
                 <div class="collection-view">
                     <div class="collection-card">
                         <div class="collection-icon">
-                            <Icon Document="@LucideIcons.Folder" Size="26px" />
+                            <Icon Document="@AppIcons.Folder" Size="26px" />
                         </div>
                         <text class="collection-title">@collection.Name</text>
                         <text class="collection-meta">@collection.TotalRequestCount 个请求 · 选中左侧请求开始调试</text>
                         <div class="collection-actions">
                             <Button Class="primary-button" @onclick="() => _store.NewRequest()">
-                                <Icon Document="@LucideIcons.Plus" Size="14px" />
+                                <Icon Document="@AppIcons.Plus" Size="14px" />
                                 <text>在集合中新建请求</text>
                             </Button>
                             <Button Class="ghost-button" @onclick="() => _store.StartRename(collection.Id, collection.Name)">
-                                <Icon Document="@LucideIcons.Ellipsis" Size="14px" />
+                                <Icon Document="@AppIcons.Ellipsis" Size="14px" />
                                 <text>重命名集合</text>
                             </Button>
                         </div>
@@ -47,17 +47,17 @@
                 <div class="collection-view">
                     <div class="collection-card">
                         <div class="collection-icon">
-                            <Icon Document="@LucideIcons.ArrowRight" Size="26px" />
+                            <Icon Document="@AppIcons.ArrowRight" Size="26px" />
                         </div>
                         <text class="collection-title">开始调试</text>
                         <text class="collection-meta">新建一个请求，或从左侧选择已有接口。内置 Mock 示例不需要联网。</text>
                         <div class="collection-actions">
                             <Button Class="primary-button" @onclick="() => _store.NewRequest()">
-                                <Icon Document="@LucideIcons.Plus" Size="14px" />
+                                <Icon Document="@AppIcons.Plus" Size="14px" />
                                 <text>新建请求</text>
                             </Button>
                             <Button Class="ghost-button" @onclick="() => _store.NewCollection()">
-                                <Icon Document="@LucideIcons.Folder" Size="14px" />
+                                <Icon Document="@AppIcons.Folder" Size="14px" />
                                 <text>新建集合</text>
                             </Button>
                         </div>
@@ -87,6 +87,11 @@
     @if (_store.IsImportOpen.Value)
     {
         <ImportPanel @key="4" S="@_store" />
+    }
+
+    @if (_store.IsCookieOpen.Value)
+    {
+        <CookiePanel @key="7" S="@_store" />
     }
 
     @if (_store.IsMcpOpen.Value)

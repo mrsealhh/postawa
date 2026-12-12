@@ -20,34 +20,38 @@
             />
         </div>
         <Button Class="tool-button" @onclick="() => S.IsEnvironmentOpen.Value = true">
-            <Icon Document="@LucideIcons.Sun" Size="15px" />
+            <Icon Document="@AppIcons.Globe" Size="15px" />
             <text>环境变量</text>
         </Button>
         <Button Class="tool-button" @onclick="() => S.IsMcpOpen.Value = true">
-            <Icon Document="@LucideIcons.RefreshCw" Size="15px" />
+            <Icon Document="@AppIcons.Terminal" Size="15px" />
             <text>MCP 接入</text>
         </Button>
+        <Button Class="tool-button" @onclick="OpenCookies">
+            <Icon Document="@AppIcons.Cookie" Size="15px" />
+            <text>@CookieLabel()</text>
+        </Button>
         <Button Class="tool-button" @onclick="() => S.OpenManagement()">
-            <Icon Document="@LucideIcons.LayoutDashboard" Size="15px" />
+            <Icon Document="@AppIcons.Play" Size="15px" />
             <text>管理层</text>
         </Button>
         <Button Class="tool-button" @onclick="() => S.IsAboutOpen.Value = true">
-            <Icon Document="@LucideIcons.Info" Size="15px" />
+            <Icon Document="@AppIcons.Info" Size="15px" />
             <text>关于</text>
         </Button>
         <Button Class="tool-button" @onclick="() => S.IsSettingsOpen.Value = true">
-            <Icon Document="@LucideIcons.Settings" Size="15px" />
+            <Icon Document="@AppIcons.Settings" Size="15px" />
             <text>设置</text>
         </Button>
         <div class="window-actions">
             <div class="window-button" @onclick="Minimize" aria-label="最小化">
-                <Icon Document="@LucideIcons.Minus" Size="14px" />
+                <Icon Document="@AppIcons.Minus" Size="14px" />
             </div>
             <div class="window-button" @onclick="ToggleMaximize" aria-label="最大化">
-                <div class="maximize-glyph"></div>
+                <Icon Document="@AppIcons.Square" Size="12px" />
             </div>
             <div class="window-button close" @onclick="Close" aria-label="关闭">
-                <Icon Document="@LucideIcons.X" Size="14px" />
+                <Icon Document="@AppIcons.X" Size="14px" />
             </div>
         </div>
     </div>
@@ -60,6 +64,14 @@
     {
         HostWindow?.BeginDragMove();
     }
+
+    void OpenCookies()
+    {
+        S.OpenCookies();
+    }
+
+    string CookieLabel() =>
+        S.SiteCookies.Value.Count > 0 ? $"Cookie {S.SiteCookies.Value.Count}" : "Cookie";
 
     void Minimize()
     {

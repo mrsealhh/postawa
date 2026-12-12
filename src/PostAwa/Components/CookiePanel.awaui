@@ -1,0 +1,66 @@
+@using PostSharp.Models
+
+<div class="overlay">
+    <div class="overlay-backdrop" @onclick="Close"></div>
+    <div class="modal cookie-modal">
+        <div class="modal-head">
+            <div class="modal-title">
+                <Icon Document="@AppIcons.Cookie" Size="16px" />
+                <text>站点 Cookie · @S.CookieHost.Value</text>
+            </div>
+            <div class="row-action" @onclick="Close" aria-label="关闭 Cookie 管理">
+                <Icon Document="@AppIcons.X" Size="15px" />
+            </div>
+        </div>
+        <div class="modal-body cookie-body">
+            <text class="muted">Cookie 只保存在本次进程内（CookieContainer），发送请求时自动携带，不写入工作区与审计。</text>
+            @if (S.SiteCookies.Value.Count == 0)
+            {
+                <div class="body-empty">
+                    <Icon Document="@AppIcons.Cookie" Size="22px" />
+                    <text>当前站点还没有捕获到 Cookie</text>
+                    <text class="muted">先发送一次会设置 Cookie 的请求，再回到这里刷新。</text>
+                </div>
+            }
+            else
+            {
+                <div class="cookie-list" @key="S.CookieVersion.Value">
+                    @foreach (var cookie in S.SiteCookies.Value)
+                    {
+                        <div class="cookie-row" @key="cookie.Scope + cookie.Name">
+                            <div class="cookie-main">
+                                <text class="cookie-name">@cookie.Name</text>
+                                <text class="cookie-value">@cookie.Value</text>
+                                <text class="cookie-meta">@cookie.Scope · @cookie.ExpiresText</text>
+                            </div>
+                            <text class="cookie-flags">@cookie.Flags</text>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+        <div class="modal-foot">
+            <text class="foot-hint">@S.SiteCookies.Value.Count 个 Cookie</text>
+            <Button Class="ghost-button" @onclick="Refresh">
+                <Icon Document="@AppIcons.RefreshCw" Size="13px" />
+                <text>刷新</text>
+            </Button>
+            <Button Class="ghost-button" @onclick="Clear">
+                <text>清空当前站点</text>
+            </Button>
+            <Button Class="primary-button" @onclick="Close">
+                <text>关闭</text>
+            </Button>
+        </div>
+    </div>
+</div>
+
+@code {
+    public WorkbenchStore S { get; set; } = null!;
+
+    void Refresh() => S.RefreshCookies();
+
+    void Clear() => S.ClearSiteCookies();
+
+    void Close() => S.IsCookieOpen.Value = false;
+}
