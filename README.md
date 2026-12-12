@@ -266,6 +266,7 @@ powershell -ExecutionPolicy Bypass -File postawa\scripts\measure-memory.ps1 `
 
 ## 验证记录
 
+- 2026-12-12：自动更新端到端验证：用 1.0.9 构建执行 `--apply-update`，从 GitHub 下载 v1.1.0 AOT 包（SHA-256 通过）、解压、替换安装目录并自动重启；重启后 `FileVersion=1.1.0.0`，暂存目录已清理。
 - 2026-12-12：自动更新链路：`--update-selftest` 通过（GitHub Releases 检查 → 选 AOT 资产 → 下载 → SHA-256 校验 → 解压 → 找到 `PostAwa.exe`）；`--apply-update` 用于端到端替换验证。
 - 2026-12-12：性能优化：审计改为首次访问才加载（打开管理层或首次发送时才读盘），`JsonHighlighter` 合并相邻空白 token（大响应行数下降、渲染更轻）。
 - 2026-12-12：真机性能对比（AOT vs AOT，3 次中位数）：启动 0.46 s vs 1.06 s，空闲私有内存 98.0 MB vs 189.9 MB，600 卡片压力 62.5 fps vs 38.2 fps、每帧 CPU 6.6 ms vs 24.3 ms；对比图见 `docs/performance-comparison.png`。
