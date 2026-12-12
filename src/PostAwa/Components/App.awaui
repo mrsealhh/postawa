@@ -99,13 +99,7 @@
         <ManagementPanel @key="5" S="@_store" />
     }
 
-    @if (_store.Toast.Value.Length > 0)
-    {
-        <div class="toast" @key="_store.ToastVersion.Value">
-            <Icon Document="@LucideIcons.CircleCheck" Size="15px" />
-            <text>@_store.Toast.Value</text>
-        </div>
-    }
+    <ToastHost S="@_store" />
 </div>
 
 @code {
@@ -126,6 +120,11 @@
         CreateTray();
         _store.IsStackedLayout.Value = true;
         ApplyTheme();
+        if (Environment.GetEnvironmentVariable("POSTAWA_NO_UPDATE_CHECK") != "1")
+        {
+            _ = _store.CheckForUpdatesAsync(silent: true);
+        }
+
         if (_store.TakeStartupNotice() is { } notice)
         {
             _store.ShowToast(notice);

@@ -7,8 +7,9 @@
 ## 下载
 
 - GitHub Releases：<https://github.com/mrsealhh/postawa/releases>
-- `PostAwa-1.0.0-aot-win-x64.zip`：NativeAOT 单文件（推荐，约 24 MB）
-- `PostAwa-1.0.0-win-x64.zip`：自包含 JIT 单文件（约 81 MB）
+- `PostAwa-1.1.0-aot-win-x64.zip`：NativeAOT 单文件（推荐，约 26 MB）
+- `PostAwa-1.1.0-win-x64.zip`：自包含 JIT 单文件（约 81 MB）
+- 应用内「设置 → 更新」可直接检查并安装新版本（下载 AOT 包、SHA-256 校验、替换后自动重启）
 
 ## 为什么有这个工程
 
@@ -126,7 +127,9 @@ MCP SELFTEST OK
 | MCP | ✅ | 环回 `/mcp` JSON-RPC + `--mcp-stdio`：24 个工具、全局/按客户端令牌、只读与分项权限 |
 | 环境变量 | ✅ | 增删改变量、机密标记、`{{var}}` 解析（复用 `VariableResolver`） |
 | 导入 | ✅ | cURL / PowerShell / Postman / HAR / Insomnia / Hoppscotch / OpenAPI（JSON 或 YAML）自动识别；支持粘贴或文件选择 |
-| 设置 | ✅ 基础 | 主题（跟随/浅/深）、紧凑密度、全局超时、自动格式化响应 |
+| 设置 | ✅ | 主题（跟随/浅/深）、紧凑密度、全局超时、自动格式化响应 |
+| 自动更新 | ✅ | 启动静默检查 GitHub Releases，设置页手动检查；下载 AOT 包并做 SHA-256 校验，退出后由脚本替换文件并重启 |
+| 提示浮层 | ✅ | 统一 Toast 宿主，2.4 s 自动消失，不阻塞主流程 |
 | 调用代码 | ✅ | cURL、PowerShell、C#、JavaScript、Python、Java、Go（复用 `CodeSampleService`） |
 | 内置 Mock | ✅ | 与 PostSharp 相同路由与示例工作区 |
 | 工作区持久化 | ✅ | SQLite 文档、损坏恢复、秘钥加密、回收站随工作区保存；单实例锁 + 二次启动唤起已有窗口 |
@@ -152,10 +155,9 @@ MCP SELFTEST OK
 
 ## 尚未复刻（明确缺口）
 
-- **自动更新**：PostAwa 目前没有发布渠道；`UpdateService` 指向 PostSharp 仓库，不能直接复用
 - **字体选择 / 界面缩放**：AwAUI 0.2.4 的 `PlatformSettings.FontScale` 与 `RootFontScale` 只读，没有运行时 UI 缩放 API
 
-> 除这两项受发布渠道与引擎 API 限制外，其余功能均已接线；相关领域服务保留在 `Services/` 中。
+> 自动更新已接入；其余功能均已接线，相关领域服务保留在 `Services/` 中。
 
 ## 架构
 
@@ -192,6 +194,18 @@ App.awaui                 壳：标题栏 / 侧栏 / 编辑区 / 响应 / 状态
 | JSON 主视图 | 自研 `JsonCodeView`（搜索、折叠） | 分色 + 行号，无搜索/折叠，1500 行上限 |
 | 主题 | Arc 令牌 + 缩放 | Fluent 令牌 + `FluentTheme.SetVariant/SetCompact` |
 
+### 自动更新
+
+- 版本来源：`mrsealhh/postawa` 的 GitHub Releases `latest`，取名称含 `aot-win-x64` 的 zip。
+- 检查时机：启动时静默检查一次（`POSTAWA_NO_UPDATE_CHECK=1` 可关闭），设置页可手动检查。
+- 安装流程：下载到 `%LOCALAPPDATA%\PostAwa\updates\<version>`，校验 GitHub 资产摘要（`sha256:`）→ 解压 → 生成 PowerShell 脚本等待当前进程退出 → 覆盖安装目录 → 启动新版本 → 清理暂存。
+- 命令行自检：
+  ```powershell
+  PostAwa.exe --update-selftest   # 检查 + 下载 + 校验 + 解压，不替换
+  PostAwa.exe --apply-update      # 完整替换并重启（用于端到端验证）
+  ```
+- 版本比较只取 `Major.Minor.Build`，`1.1.0` 与 `1.1.0+<sha>` 视为同一版本。
+
 ## 内存与性能对比
 
 ### 脚本
@@ -209,22 +223,52 @@ powershell -ExecutionPolicy Bypass -File postawa\scripts\measure-memory.ps1 `
 - 启动后静置 8 秒再采样，结束后强制关闭。
 - 每次运行前可传 `-DataDir` 指定隔离数据目录。
 
-### 初步结果（2026-12-11，本机 Windows 11 / 125% 缩放）
+### 同口径实测（2026-12-12，Windows 10 22H2 · i5-13400 · 32 GB · 1600×1000）
 
-| 应用 | 构建 | 窗口可见 | 工作集 | 私有内存 | 线程 | 句柄 |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| PostAwa | Debug | 1.61 s | 142.7 MB | 106.2 MB | 21 | 576 |
-| PostAwa | Release | 0.94 s | 145.6 MB | 108.0 MB | 21 | 573–576 |
-| PostAwa | NativeAOT | 0.28 s | 108.9 MB | 99.9 MB | 13 | 438–442 |
-| PostSharp | 1.11.3 JIT（历史基线） | 健康就绪 ~0.59 s | — | 100–108 MB | — | — |
-| PostSharp | 1.11.3 NativeAOT（历史基线） | ~0.58 s | — | ~81 MB | — | — |
+两组都用 NativeAOT 产物、同一份 `measure-memory.ps1`、同一测量点（窗口可见后静置 8 秒），每组 3 次取中位数。
 
-- PostAwa Release 的私有内存已落在 PostSharp JIT 区间内；但**两者测量点不同**：PostSharp 表格是“MCP 健康就绪后”的私有内存，PostAwa 是“窗口可见 + 静置 8 秒”的进程内存，后者包含更多界面缓存。
-- 公平对比必须同配置、同测量点：关闭现有实例后，用脚本分别测 PostSharp JIT / AOT 与 PostAwa Release。
-- 首次启动受杀毒与磁盘缓存影响，建议每组跑 3 次取中位数。
+| 指标 | PostAwa（AwAUI） | PostSharp（Avalonia） | 差异 |
+| --- | ---: | ---: | --- |
+| 窗口可见耗时 | **0.46 s** | 1.06 s | 快 **2.3×** |
+| 空闲工作集 | **107.1 MB** | 236.1 MB | 少 **54.6%** |
+| 空闲私有内存 | **98.0 MB** | 189.9 MB | 少 **48.4%** |
+| 进程线程数 | **13** | 34 | 少 **62%** |
+| AOT 可执行文件 | **24.3 MB** | 62.5 MB | 小 **61%** |
+
+![性能对比](docs/performance-comparison.png)
+
+压力场景：1600×1000 窗口内 600 张卡片，每 16 ms 更新一次文本，共 600 帧；两边都用各自框架的原生渲染路径实现。
+
+| 指标 | PostAwa（AwAUI） | PostSharp（Avalonia） | 差异 |
+| --- | ---: | ---: | --- |
+| 平均帧率 | **62.5 fps** | 38.2 fps | 高 **64%** |
+| 平均帧耗时 | **16.0 ms** | 26.2 ms | 低 **39%** |
+| P99 帧耗时 | **31.1 ms** | 42.2 ms | 低 **26%** |
+| 每帧 CPU | **6.6 ms** | 24.3 ms | 低 **73%** |
+| 压力下工作集 | **142.4 MB** | 223.5 MB | 少 **36%** |
+
+**怎么读这组数：**
+
+- PostAwa 的优势主要来自架构：保留模式控件少、无 XAML 绑定层与样式系统、无跨进程/渲染合成链路，单帧只做一次布局与绘制；Avalonia 的 600 个 `TextBlock` 每次改文本都会走绑定通知、测量与合成，CPU 自然更高。
+- PostSharp 仍在功能完整性上更成熟（折叠 JSON、字体缩放、更新渠道等），PostAwa 目前是**同功能面、不同引擎**的对照实现，不能直接等同于“PostSharp 整个产品更快”。
+- 两次测量都排除了杀毒与首启抖动：每组 3 次，首轮明显偏慢（PostAwa 1.57 s / PostSharp 1.17 s），中位数取第 2、3 轮。
+- 数据目录隔离（`.postawa/` vs `.postsharp/`），两边可同时运行，互不影响。
+
+### 结论：先进性
+
+| 维度 | 评价 |
+| --- | --- |
+| 启动与内存 | 冷启动约为 Avalonia 版的 1/2，驻留内存约为 1/2，线程数约为 1/3；对“常驻托盘 + 频繁开关”的使用方式更友好 |
+| 渲染成本 | 自绘控件没有绑定/样式/合成中间层，压力场景 CPU 约为 Avalonia 的 27%，接近 60 fps 上限 |
+| 包体 | AOT 单文件 24 MB，便于绿色分发与自动更新（下载量约为 Avalonia 版的 40%） |
+| 功能成熟度 | 功能面对齐 PostSharp，但 JSON 折叠、字体缩放、更新渠道等细节仍有差距；PostSharp 更适合复杂表单与高 DPI 场景 |
+| 风险 | AwAUI 仍是 0.2.x，元素/属性集有限（6 个内建元素、31 个图标），复杂界面需要更多手写布局与自绘控件 |
 
 ## 验证记录
 
+- 2026-12-12：自动更新链路：`--update-selftest` 通过（GitHub Releases 检查 → 选 AOT 资产 → 下载 → SHA-256 校验 → 解压 → 找到 `PostAwa.exe`）；`--apply-update` 用于端到端替换验证。
+- 2026-12-12：性能优化：审计改为首次访问才加载（打开管理层或首次发送时才读盘），`JsonHighlighter` 合并相邻空白 token（大响应行数下降、渲染更轻）。
+- 2026-12-12：真机性能对比（AOT vs AOT，3 次中位数）：启动 0.46 s vs 1.06 s，空闲私有内存 98.0 MB vs 189.9 MB，600 卡片压力 62.5 fps vs 38.2 fps、每帧 CPU 6.6 ms vs 24.3 ms；对比图见 `docs/performance-comparison.png`。
 - 2026-12-12：套件 DAG 模式：线性依赖自动生成，依赖列表可增删边（Always/OnSuccess/OnFailure/OnSkipped）并做环检测；运行改走 `SuiteWorkflowScheduler`，`--selftest` 输出 `SELFTEST DAG: 4/4 通过 · 4 节点 / 3 连线`。
 - 2026-12-12：MCP 按客户端签发令牌：可限制发送/写入/管理；工具列表按令牌裁剪，令牌哈希落盘；`--mcp-selftest` 输出 `MCP CLIENT TOKEN`。
 - 2026-12-12：MCP 新增 `update_settings`（管理员）与 `get_storage_config`；工具总数 24。

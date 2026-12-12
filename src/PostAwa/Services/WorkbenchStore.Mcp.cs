@@ -882,6 +882,7 @@ public sealed partial class WorkbenchStore
 
     private JsonObject BuildAuditJson(JsonObject arguments)
     {
+        EnsureAuditLoaded();
         var limit = Math.Clamp(ReadInt(arguments, "limit") ?? 20, 1, 200);
         var audit = new JsonArray();
         foreach (var entry in _audit.Take(limit))

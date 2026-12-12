@@ -35,6 +35,7 @@ public sealed partial class WorkbenchStore : IDisposable
     private readonly Dictionary<Guid, DateTimeOffset> _autoRunAt = new();
     private bool _dirty;
     private bool _loaded;
+    private bool _auditLoaded;
     private bool _disposed;
     private string? _startupNotice;
     private Guid? _activeEnvironmentId;
@@ -123,6 +124,18 @@ public sealed partial class WorkbenchStore : IDisposable
 
     public State<bool> IsPipelineRunning { get; } = new(false);
 
+    public State<string> UpdateStatus { get; } = new(
+        $"当前版本 {PostAwaUpdateService.CurrentVersionText}"
+    );
+
+    public State<PostAwaUpdateInfo?> AvailableUpdate { get; } = new((PostAwaUpdateInfo?)null);
+
+    public State<bool> IsCheckingUpdate { get; } = new(false);
+
+    public State<bool> IsApplyingUpdate { get; } = new(false);
+
+    public State<double> UpdateProgress { get; } = new(0);
+
     private const string DefaultPipelineYaml = """
         name: Mock 冒烟流水线
         timeoutSeconds: 30
@@ -153,6 +166,73 @@ public sealed partial class WorkbenchStore : IDisposable
             expect:
               status: 200
         """;
+
+    public async Task CheckForUpdatesAsync(bool silent = false)
+    {
+        if (IsCheckingUpdate.Peek() || IsApplyingUpdate.Peek())
+        {
+            return;
+        }
+
+        IsCheckingUpdate.Value = true;
+        UpdateStatus.Value = "正在检查更新…";
+        try
+        {
+            var info = await PostAwaUpdateService
+                .CheckAsync(CancellationToken.None)
+                .ConfigureAwait(false);
+            AvailableUpdate.Value = info;
+            if (info.Error is { Length: > 0 } error)
+            {
+                UpdateStatus.Value = error;
+                return;
+            }
+
+            UpdateStatus.Value = info.Available
+                ? $"发现新版本 {info.LatestVersion}（当前 {info.CurrentVersion}）"
+                : $"已是最新版本 {info.CurrentVersion}";
+            if (info.Available && !silent)
+            {
+                ShowToast($"发现 PostAwa {info.LatestVersion}");
+            }
+        }
+        catch (Exception exception)
+        {
+            UpdateStatus.Value = $"检查更新失败：{exception.Message}";
+            Log.Warning(exception, "检查更新失败");
+        }
+        finally
+        {
+            IsCheckingUpdate.Value = false;
+        }
+    }
+
+    public async Task ApplyUpdateAsync()
+    {
+        if (IsApplyingUpdate.Peek() || AvailableUpdate.Value is not { Available: true } info)
+        {
+            return;
+        }
+
+        IsApplyingUpdate.Value = true;
+        UpdateProgress.Value = 0;
+        UpdateStatus.Value = $"正在下载 {info.LatestVersion}…";
+        try
+        {
+            var progress = new Progress<double>(value => UpdateProgress.Value = value);
+            var staging = await PostAwaUpdateService
+                .StageAsync(info, progress, CancellationToken.None)
+                .ConfigureAwait(false);
+            UpdateStatus.Value = "下载完成，正在重启并替换文件…";
+            PostAwaUpdateService.ApplyAndRestart(staging);
+        }
+        catch (Exception exception)
+        {
+            UpdateStatus.Value = $"更新失败：{exception.Message}";
+            IsApplyingUpdate.Value = false;
+            Log.Error(exception, "应用更新失败");
+        }
+    }
 
     public void ResetPipelineDraft()
     {
@@ -524,6 +604,16 @@ public sealed partial class WorkbenchStore : IDisposable
         _restoreRequestId = workspace.SelectedRequestId;
         _restoreCollectionId = workspace.SelectedCollectionId;
 
+    }
+
+    private void EnsureAuditLoaded()
+    {
+        if (_auditLoaded)
+        {
+            return;
+        }
+
+        _auditLoaded = true;
         var audit = _auditStore.Load();
         if (audit.Value is { } entries)
         {
@@ -1192,6 +1282,7 @@ public sealed partial class WorkbenchStore : IDisposable
 
     private void AddAudit(RequestItem request, HttpResult result, ComposedRequest composed)
     {
+        EnsureAuditLoaded();
         try
         {
             var entry = new AuditEntry
@@ -1253,6 +1344,7 @@ public sealed partial class WorkbenchStore : IDisposable
 
     public void OpenManagement()
     {
+        EnsureAuditLoaded();
         IsManagementOpen.Value = true;
         if (SelectedAuditEntry.Value is null)
         {
@@ -1273,6 +1365,7 @@ public sealed partial class WorkbenchStore : IDisposable
 
     public void DeleteAudit(AuditEntry entry)
     {
+        EnsureAuditLoaded();
         _audit.Remove(entry);
         _auditStore.Save(_audit);
         AuditVersion.Value++;
@@ -1284,6 +1377,7 @@ public sealed partial class WorkbenchStore : IDisposable
 
     public void ClearAudit()
     {
+        EnsureAuditLoaded();
         if (_audit.Count == 0)
         {
             return;

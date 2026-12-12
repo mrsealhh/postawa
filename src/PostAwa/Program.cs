@@ -18,6 +18,16 @@ if (Array.IndexOf(arguments, "--mcp-selftest") >= 0)
     return await PostAwa.McpSelfTest.RunAsync();
 }
 
+if (Array.IndexOf(arguments, "--apply-update") >= 0)
+{
+    return await PostAwa.UpdateSelfTest.ApplyAsync();
+}
+
+if (Array.IndexOf(arguments, "--update-selftest") >= 0)
+{
+    return await PostAwa.UpdateSelfTest.RunAsync();
+}
+
 if (Array.IndexOf(arguments, "--selftest") >= 0)
 {
     return await RunSelfTestAsync();

@@ -84,6 +84,40 @@
                     <text class="setting-hint">主视图最多渲染 1500 行 JSON，超出部分保持纯文本。</text>
                 </div>
             </div>
+            <text class="section-title">更新</text>
+            <div class="setting-row">
+                <div class="setting-label">
+                    <text>PostAwa @S.UpdateStatus.Value</text>
+                    <text class="setting-hint">从 GitHub Releases 检查 AOT 包，下载完成后自动替换并重启。</text>
+                </div>
+                <div class="setting-control">
+                    <Button Class="ghost-button small" @onclick="CheckUpdate">
+                        <text>检查更新</text>
+                    </Button>
+                </div>
+            </div>
+            @if (S.AvailableUpdate.Value is { Available: true } update)
+            {
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <text>新版本 @update.LatestVersion</text>
+                        <text class="setting-hint">@update.AssetName</text>
+                    </div>
+                    <div class="setting-control">
+                        <Button Class="primary-button small" @onclick="ApplyUpdate">
+                            <text>下载并重启</text>
+                        </Button>
+                    </div>
+                </div>
+            }
+            @if (S.IsCheckingUpdate.Value || S.IsApplyingUpdate.Value)
+            {
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <text>@(S.IsApplyingUpdate.Value ? $"下载进度 {S.UpdateProgress.Value:P0}" : "正在检查更新…")</text>
+                    </div>
+                </div>
+            }
         </div>
 
         <div class="modal-foot">
@@ -108,6 +142,16 @@
         "深色" => 2,
         _ => 0,
     };
+
+    async void CheckUpdate()
+    {
+        await S.CheckForUpdatesAsync();
+    }
+
+    async void ApplyUpdate()
+    {
+        await S.ApplyUpdateAsync();
+    }
 
     void OnThemeChanged(int index)
     {

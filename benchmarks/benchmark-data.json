@@ -1,0 +1,41 @@
+{
+  "machine": "Windows 10 22H2 (19045) · i5-13400 · 32 GB · 1600x1000",
+  "generatedAt": "2026-12-12",
+  "notes": "PostAwa/PostSharp 为 NativeAOT 构建；窗口可见时间取 MainWindowHandle 非零，静置 8 秒取内存；压力场景为 1600x1000 窗口内 600 张卡片每 16ms 更新一次文本，共 600 帧。",
+  "postawa": {
+    "label": "PostAwa (AwAUI)",
+    "startupMs": [1570, 463, 295],
+    "workingSetMb": [108.2, 107.0, 107.1],
+    "privateMb": [98.9, 97.7, 98.0],
+    "threads": [13, 13, 13],
+    "binaryMb": 24.04,
+    "packageMb": 25.93
+  },
+  "postsharp": {
+    "label": "PostSharp (Avalonia)",
+    "startupMs": [1165, 1057, 965],
+    "workingSetMb": [236.6, 235.4, 236.1],
+    "privateMb": [190.9, 189.9, 189.6],
+    "threads": [35, 34, 34],
+    "binaryMb": 62.52,
+    "packageMb": 83.8
+  },
+  "awaStress": {
+    "label": "PostAwa (AwAUI)",
+    "fps": [62.45, 62.51, 62.44],
+    "avgFrameMs": [16.01, 16.0, 16.02],
+    "p99FrameMs": [30.79, 31.19, 31.14],
+    "cpuPerFrameMs": [6.667, 6.615, 6.589],
+    "workingSetMb": [142.7, 142.8, 141.8],
+    "privateMb": [121.1, 122.8, 121.4]
+  },
+  "avaloniaStress": {
+    "label": "PostSharp (Avalonia)",
+    "fps": [37.94, 38.58, 38.22],
+    "avgFrameMs": [26.36, 25.92, 26.16],
+    "p99FrameMs": [42.21, 42.16, 40.04],
+    "cpuPerFrameMs": [24.479, 24.271, 24.01],
+    "workingSetMb": [236.3, 217.2, 217.1],
+    "privateMb": [183.9, 171.8, 171.6]
+  }
+}

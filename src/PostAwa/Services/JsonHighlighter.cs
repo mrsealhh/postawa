@@ -141,17 +141,50 @@ public static class JsonHighlighter
         }
 
         return lines
-            .Select(line => new JsonLine(
-                line.Number,
-                line
-                    .Tokens.Select(
-                        (token, index) => token with
-                        {
-                            Index = index,
-                        }
-                    )
-                    .ToList()
-            ))
+            .Select(line => new JsonLine(line.Number, MergeTokens(line.Tokens)))
+            .ToList();
+    }
+
+    private static IReadOnlyList<JsonToken> MergeTokens(IReadOnlyList<JsonToken> tokens)
+    {
+        var merged = new List<JsonToken>(tokens.Count);
+        var prefix = string.Empty;
+        foreach (var token in tokens)
+        {
+            if (token.Class == "tok-ws")
+            {
+                if (merged.Count == 0)
+                {
+                    prefix += token.Text;
+                }
+                else
+                {
+                    var previous = merged[^1];
+                    merged[^1] = previous with { Text = previous.Text + token.Text };
+                }
+
+                continue;
+            }
+
+            merged.Add(
+                prefix.Length == 0
+                    ? token
+                    : token with
+                    {
+                        Text = prefix + token.Text,
+                    }
+            );
+            prefix = string.Empty;
+        }
+
+        if (prefix.Length > 0 && merged.Count > 0)
+        {
+            var last = merged[^1];
+            merged[^1] = last with { Text = last.Text + prefix };
+        }
+
+        return merged
+            .Select((token, index) => token with { Index = index })
             .ToList();
     }
 

@@ -1,0 +1,13 @@
+@using PostAwa.Services
+
+@if (S.Toast.Value.Length > 0)
+{
+    <div class="toast" @key="S.ToastVersion.Value">
+        <Icon Document="@LucideIcons.CircleCheck" Size="15px" />
+        <text>@S.Toast.Value</text>
+    </div>
+}
+
+@code {
+    public WorkbenchStore S { get; set; } = null!;
+}

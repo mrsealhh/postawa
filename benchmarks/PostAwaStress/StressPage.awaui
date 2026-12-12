@@ -1,0 +1,99 @@
+@using System.Diagnostics
+@using AwAUI.Controls
+@using PostAwaStress
+
+<div class="stress-grid">
+    @foreach (var index in Enumerable.Range(0, 600))
+    {
+        <div class="stress-card" @key="index">
+            <text>@_tick.Value</text>
+        </div>
+    }
+</div>
+
+<style global>
+    .stress-grid {
+        display: flex;
+        flex-wrap: wrap;
+        align-content: flex-start;
+        gap: 4px;
+        padding: 6px;
+        height: 100%;
+        background-color: #f7f7f8;
+    }
+
+    .stress-card {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 70px;
+        height: 28px;
+        border: 1px solid #d8d8de;
+        border-radius: 4px;
+        background-color: #ffffff;
+        font-size: 11px;
+        color: #1c1c1e;
+    }
+</style>
+
+@code {
+    const int TargetFrames = 600;
+
+    readonly State<int> _tick = new(0);
+    readonly List<double> _intervals = new();
+    readonly Stopwatch _clock = Stopwatch.StartNew();
+    Timer? _timer;
+    TimeSpan _lastFrame;
+    TimeSpan _cpuStart;
+    bool _started;
+
+    protected override void OnMount()
+    {
+        _cpuStart = Process.GetCurrentProcess().TotalProcessorTime;
+        _lastFrame = _clock.Elapsed;
+        _timer = new Timer(_ => Step(), null, 100, 16);
+    }
+
+    protected override void OnUnmount()
+    {
+        _timer?.Dispose();
+        _timer = null;
+    }
+
+    void Step()
+    {
+        var now = _clock.Elapsed;
+        if (!_started)
+        {
+            _started = true;
+            _lastFrame = now;
+            _cpuStart = Process.GetCurrentProcess().TotalProcessorTime;
+            return;
+        }
+
+        _intervals.Add((now - _lastFrame).TotalMilliseconds);
+        _lastFrame = now;
+        _tick.Value++;
+
+        if (_tick.Value < TargetFrames)
+        {
+            return;
+        }
+
+        _timer?.Dispose();
+        _timer = null;
+        var cpu = Process.GetCurrentProcess().TotalProcessorTime - _cpuStart;
+        var totalMs = _intervals.Sum();
+        var sorted = _intervals.OrderBy(value => value).ToList();
+        var p99 = sorted[Math.Min(sorted.Count - 1, (int)(sorted.Count * 0.99))];
+        BenchOutput.Write(
+            "AwAUI 0.2.4",
+            "600 卡片文本更新",
+            _intervals.Count,
+            _intervals.Count / (totalMs / 1000d),
+            totalMs / _intervals.Count,
+            p99,
+            cpu.TotalMilliseconds / _intervals.Count
+        );
+    }
+}
