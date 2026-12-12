@@ -4,6 +4,12 @@
 
 ![PostAwa 主界面](docs/main.png)
 
+## 下载
+
+- GitHub Releases：<https://github.com/mrsealhh/postawa/releases>
+- `PostAwa-1.0.0-aot-win-x64.zip`：NativeAOT 单文件（推荐，约 24 MB）
+- `PostAwa-1.0.0-win-x64.zip`：自包含 JIT 单文件（约 81 MB）
+
 ## 为什么有这个工程
 
 `PostSharp` 基于 Avalonia 12 + TKCode.Arc。PostAwa 用同一仓库里的领域代码，重写全部 UI 层，目标有两个：
