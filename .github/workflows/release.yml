@@ -121,3 +121,4 @@ jobs:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           files: dist/*.zip
           fail_on_unmatched_files: true
+          overwrite: true
