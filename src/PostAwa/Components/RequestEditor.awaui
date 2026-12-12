@@ -1,0 +1,1300 @@
+
+<div class="request-editor">
+    <div class="editor-head">
+        <TextBox
+            Class="name-input"
+            Text="@R.Name"
+            TextChanged="OnNameChanged"
+            Watermark="请求名称"
+            AriaLabel="请求名称"
+        />
+        <text class="head-hint">切换请求时自动保存 · 点「发送」执行</text>
+        <div class="head-spacer"></div>
+        <div class="dirty-badge">
+            <text>@(S.IsDirty.Value ? "未保存" : "已保存")</text>
+        </div>
+        <Button Class="ghost-button" @onclick="Save">
+            <Icon Document="@LucideIcons.Check" Size="14px" />
+            <text>保存</text>
+        </Button>
+    </div>
+
+    <div class="url-row">
+        <div class="protocol-picker">
+            <ComboBox
+                ItemsSource="@S.Protocols"
+                SelectedIndex="@S.ProtocolIndex(R)"
+                SelectedIndexChanged="OnProtocolChanged"
+                AriaLabel="协议"
+            />
+        </div>
+        <div class="method-picker">
+            <ComboBox
+                ItemsSource="@S.Methods"
+                SelectedIndex="@S.MethodIndex(R)"
+                SelectedIndexChanged="OnMethodChanged"
+                AriaLabel="请求方法"
+            />
+        </div>
+        <TextBox
+            Class="url-input"
+            Text="@R.Url"
+            TextChanged="OnUrlChanged"
+            Watermark="{{baseUrl}}/api/health"
+            AriaLabel="请求地址"
+        />
+        <div class="timeout-box">
+            <input
+                class="timeout-input"
+                value="@R.TimeoutSeconds.ToString()"
+                @oninput="OnTimeoutInput"
+                aria-label="超时秒数"
+            />
+            <text class="timeout-label">秒</text>
+        </div>
+        @if (S.IsSending.Value)
+        {
+            <Button Class="send-button busy" @onclick="() => S.CancelSend()">
+                <Icon Document="@LucideIcons.X" Size="15px" />
+                <text>取消</text>
+            </Button>
+        }
+        else
+        {
+            <Button Class="send-button" @onclick="Send">
+                <Icon Document="@LucideIcons.ArrowRight" Size="15px" />
+                <text>发送</text>
+            </Button>
+        }
+    </div>
+
+    <div class="editor-tabs">
+        @foreach (var tab in Tabs)
+        {
+            <div
+                @key="tab.Index"
+                class="@TabClass(tab.Index)"
+                @onclick="() => _tab.Value = tab.Index"
+            >
+                <text>@tab.Name</text>
+            </div>
+        }
+        <div class="head-spacer"></div>
+        <div class="layout-toggle">
+            <div
+                class="@ResponseToggleClass"
+                @onclick="() => S.IsResponseExpanded.Value = !S.IsResponseExpanded.Value"
+            >
+                <Icon Document="@LucideIcons.LayoutDashboard" Size="13px" />
+                <text>响应</text>
+            </div>
+        </div>
+    </div>
+
+    <div class="editor-body">
+        @if (_tab.Value == 0)
+        {
+            <div class="rows-panel">
+                <div class="rows-head">
+                    <text>键</text>
+                    <text>值</text>
+                </div>
+                <div class="rows-list" @key="_rowsVersion.Value">
+                @foreach (var row in R.Params.ToList())
+                {
+                    <div class="kv-row" @key="row.GetHashCode()">
+                        <CheckBox
+                            IsChecked="@row.IsEnabled"
+                            IsCheckedChanged="value => SetEnabled(row, value)"
+                            AriaLabel="启用该行"
+                        />
+                        <TextBox
+                            Class="kv-input"
+                            Text="@row.Key"
+                            TextChanged="value => SetKey(row, value)"
+                            Watermark="page"
+                            AriaLabel="参数名"
+                        />
+                        <TextBox
+                            Class="kv-input"
+                            Text="@row.Value"
+                            TextChanged="value => SetValue(row, value)"
+                            Watermark="1"
+                            AriaLabel="参数值"
+                        />
+                        <div class="row-action" @onclick="() => RemoveRow(R.Params, row)" aria-label="删除该行">
+                            <Icon Document="@LucideIcons.X" Size="13px" />
+                        </div>
+                    </div>
+                }
+                </div>
+                <div class="rows-foot">
+                    <text>填写最后一行会自动新增一行；未启用的行不会发送。</text>
+                    <Button Class="ghost-button small" @onclick="() => AddRow(R.Params)">
+                        <Icon Document="@LucideIcons.Plus" Size="13px" />
+                        <text>添加参数</text>
+                    </Button>
+                </div>
+            </div>
+        }
+        else if (_tab.Value == 1)
+        {
+            <div class="rows-panel">
+                <div class="auth-card">
+                    <div class="auth-card-main">
+                        <Icon Document="@LucideIcons.Check" Size="15px" />
+                        <div class="auth-card-text">
+                            <text class="auth-title">@S.DescribeAuth(R)</text>
+                            <text class="auth-sub">接受者：请求「@R.Name」；可覆盖上级集合的配置。</text>
+                        </div>
+                    </div>
+                    <Button Class="ghost-button small" @onclick="() => _tab.Value = 2">
+                        <text>编辑授权</text>
+                    </Button>
+                </div>
+                <div class="quick-headers">
+                    <text class="muted">常用请求头</text>
+                    <div class="quick-chip" @onclick="AddContentType">Content-Type</div>
+                    <div class="quick-chip" @onclick="AddAccept">Accept</div>
+                    <div class="quick-chip" @onclick="AddAuthorization">Authorization</div>
+                    <div class="quick-chip" @onclick="AddUserAgent">User-Agent</div>
+                </div>
+                <div class="rows-head">
+                    <text>键</text>
+                    <text>值</text>
+                </div>
+                <div class="rows-list" @key="_rowsVersion.Value">
+                @foreach (var row in R.Headers.ToList())
+                {
+                    <div class="kv-row" @key="row.GetHashCode()">
+                        <CheckBox
+                            IsChecked="@row.IsEnabled"
+                            IsCheckedChanged="value => SetEnabled(row, value)"
+                            AriaLabel="启用该行"
+                        />
+                        <TextBox
+                            Class="kv-input"
+                            Text="@row.Key"
+                            TextChanged="value => SetKey(row, value)"
+                            Watermark="Accept"
+                            AriaLabel="请求头名称"
+                        />
+                        <TextBox
+                            Class="kv-input"
+                            Text="@row.Value"
+                            TextChanged="value => SetValue(row, value)"
+                            Watermark="application/json"
+                            AriaLabel="请求头值"
+                        />
+                        <div class="row-action" @onclick="() => RemoveRow(R.Headers, row)" aria-label="删除该行">
+                            <Icon Document="@LucideIcons.X" Size="13px" />
+                        </div>
+                    </div>
+                }
+                </div>
+                <div class="rows-foot">
+                    <text>同名请求头会提示重复；手写 Authorization 优先于授权配置。</text>
+                    <Button Class="ghost-button small" @onclick="() => AddRow(R.Headers)">
+                        <Icon Document="@LucideIcons.Plus" Size="13px" />
+                        <text>添加请求头</text>
+                    </Button>
+                </div>
+            </div>
+        }
+        else if (_tab.Value == 2)
+        {
+            <div class="auth-panel">
+                <div class="field-row">
+                    <text class="field-label">认证类型</text>
+                    <div class="field-control">
+                        <ComboBox
+                            ItemsSource="@S.AuthTypes"
+                            SelectedIndex="@S.AuthTypeIndex(R)"
+                            SelectedIndexChanged="OnAuthTypeChanged"
+                            AriaLabel="认证类型"
+                        />
+                    </div>
+                </div>
+                <text class="auth-summary">@S.DescribeAuth(R)</text>
+
+                @if (R.Auth.IsBearer)
+                {
+                    <div class="field-row">
+                        <text class="field-label">令牌</text>
+                        <div class="field-control">
+                            <TextBox
+                                Text="@R.Auth.Token"
+                                TextChanged="OnTokenChanged"
+                                Watermark="Bearer 令牌"
+                                AriaLabel="Bearer 令牌"
+                            />
+                        </div>
+                    </div>
+                }
+                else if (R.Auth.IsBasic)
+                {
+                    <div class="field-row">
+                        <text class="field-label">用户名</text>
+                        <div class="field-control">
+                            <TextBox Text="@R.Auth.Username" TextChanged="OnUsernameChanged" Watermark="user" />
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <text class="field-label">密码</text>
+                        <div class="field-control">
+                            <TextBox
+                                Text="@R.Auth.Password"
+                                TextChanged="OnPasswordChanged"
+                                Watermark="password"
+                                IsPassword="true"
+                            />
+                        </div>
+                    </div>
+                }
+                else if (R.Auth.IsApiKey)
+                {
+                    <div class="field-row">
+                        <text class="field-label">参数名</text>
+                        <div class="field-control">
+                            <TextBox Text="@R.Auth.ApiKeyName" TextChanged="OnApiKeyNameChanged" Watermark="X-Api-Key" />
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <text class="field-label">参数值</text>
+                        <div class="field-control">
+                            <TextBox Text="@R.Auth.ApiKeyValue" TextChanged="OnApiKeyValueChanged" Watermark="api-key-value" />
+                        </div>
+                    </div>
+                    <div class="field-row">
+                        <text class="field-label">附加位置</text>
+                        <div class="field-control">
+                            <ComboBox
+                                ItemsSource="@Locations"
+                                SelectedIndex="@(R.Auth.ApiKeyLocation == AuthKinds.InQuery ? 1 : 0)"
+                                SelectedIndexChanged="OnLocationChanged"
+                                AriaLabel="附加位置"
+                            />
+                        </div>
+                    </div>
+                }
+                else if (R.Auth.IsOAuth2)
+                {
+                    <div class="oauth-panel">
+                        <div class="field-row">
+                            <text class="field-label">授权方式</text>
+                            <div class="field-control">
+                                <ComboBox
+                                    ItemsSource="@GrantTypes"
+                                    SelectedIndex="@GrantIndex"
+                                    SelectedIndexChanged="OnGrantChanged"
+                                    AriaLabel="OAuth 授权方式"
+                                />
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <text class="field-label">发现地址</text>
+                            <div class="field-control">
+                                <TextBox
+                                    Text="@OAuthProfile.DiscoveryUrl"
+                                    TextChanged="OnDiscoveryChanged"
+                                    Watermark="https://login.example.com/.well-known/openid-configuration"
+                                />
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <text class="field-label">Client ID</text>
+                            <div class="field-control">
+                                <TextBox Text="@OAuthProfile.ClientId" TextChanged="OnClientIdChanged" Watermark="client-id" />
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <text class="field-label">Client Secret</text>
+                            <div class="field-control">
+                                <TextBox
+                                    Text="@OAuthProfile.ClientSecret"
+                                    TextChanged="OnClientSecretChanged"
+                                    IsPassword="true"
+                                    Watermark="client-secret"
+                                />
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <text class="field-label">授权范围</text>
+                            <div class="field-control">
+                                <TextBox Text="@OAuthProfile.Scopes" TextChanged="OnScopesChanged" Watermark="openid profile offline_access" />
+                            </div>
+                        </div>
+                        @if (!OAuthProfile.IsClientCredentials)
+                        {
+                            <div class="field-row">
+                                <text class="field-label">回调地址</text>
+                                <div class="field-control">
+                                    <TextBox Text="@OAuthProfile.RedirectUri" TextChanged="OnRedirectChanged" Watermark="http://127.0.0.1:53682/callback" />
+                                </div>
+                            </div>
+                        }
+                        <div class="oauth-actions">
+                            <Button Class="primary-button small" @onclick="AcquireToken">
+                                <text>@(_busy.Value ? "处理中…" : OAuthProfile.IsClientCredentials ? "获取令牌" : "浏览器登录")</text>
+                            </Button>
+                            <text class="muted">@OAuthStatusText</text>
+                        </div>
+                        @if (_status.Value.Length > 0)
+                        {
+                            <text class="oauth-status">@_status.Value</text>
+                        }
+                        @if (_manualCallback.Value)
+                        {
+                            <text class="muted">浏览器无法回到本机时，把地址栏里的完整回调地址粘贴到这里：</text>
+                            <div class="oauth-actions">
+                                <TextBox
+                                    Class="oauth-callback"
+                                    Text="@_callbackText.Value"
+                                    TextChanged="OnCallbackChanged"
+                                    Watermark="http://127.0.0.1:53682/callback?code=...&state=..."
+                                />
+                                <Button Class="ghost-button small" @onclick="CompleteManual">
+                                    <text>完成登录</text>
+                                </Button>
+                            </div>
+                        }
+                        @if (OAuthProfile.HasAccessToken)
+                        {
+                            <text class="muted">令牌：已保存访问令牌 · 过期 @OAuthExpiryText · @OAuthProfile.SignedInAs</text>
+                        }
+                    </div>
+                }
+            </div>
+        }
+        else if (_tab.Value == 3)
+        {
+            <div class="body-panel">
+                <div class="body-modes">
+                    @foreach (var mode in S.BodyModes)
+                    {
+                        <div
+                            @key="mode"
+                            class="@ModePillClass(mode)"
+                            @onclick="() => S.SetBodyMode(R, S.BodyModes.ToList().IndexOf(mode))"
+                        >
+                            <text>@BodyModeLabel(mode)</text>
+                        </div>
+                    }
+                    <div class="head-spacer"></div>
+                    @if (R.BodyMode == "Json")
+                    {
+                        <Button Class="ghost-button small" @onclick="FormatBody">
+                            <text>格式化</text>
+                        </Button>
+                        <Button Class="ghost-button small" @onclick="MinifyBody">
+                            <text>压缩</text>
+                        </Button>
+                    }
+                </div>
+
+                @if (R.BodyMode == "None")
+                {
+                    <div class="body-empty">
+                        <Icon Document="@LucideIcons.Copy" Size="22px" />
+                        <text>当前请求不发送请求体</text>
+                        <text class="muted">切换到 JSON、文本或 GraphQL 后会显示编辑区。</text>
+                    </div>
+                }
+                else if (R.BodyMode == "GraphQL")
+                {
+                    <div class="graphql-grid">
+                        <text class="field-label">Query</text>
+                        <TextBox
+                            Class="body-input graphql-query"
+                            Text="@R.GraphQlQuery"
+                            TextChanged="OnGraphQlQueryChanged"
+                            AcceptsReturn="true"
+                            Watermark="query { viewer { login } }"
+                        />
+                        <text class="field-label">Variables</text>
+                        <TextBox
+                            Class="body-input"
+                            Text="@R.GraphQlVariables"
+                            TextChanged="OnGraphQlVariablesChanged"
+                            AcceptsReturn="true"
+                            Watermark="{}"
+                        />
+                    </div>
+                }
+                else
+                {
+                    <TextBox
+                        Class="body-input"
+                        Text="@R.Body"
+                        TextChanged="OnBodyChanged"
+                        AcceptsReturn="true"
+                        Watermark="@BodyWatermark"
+                    />
+                }
+            </div>
+        }
+        else if (_tab.Value == 4)
+        {
+            <div class="code-panel">
+                <div class="code-head">
+                    <text class="muted">按当前环境解析变量后生成，可直接粘贴到终端执行。</text>
+                    <Button Class="ghost-button small" @onclick="CopyCurl">
+                        <Icon Document="@LucideIcons.Copy" Size="13px" />
+                        <text>复制</text>
+                    </Button>
+                </div>
+                <text class="code-block">@S.BuildCurl(R)</text>
+            </div>
+        }
+        else if (_tab.Value == 5)
+        {
+            <div class="code-panel">
+                <div class="code-head">
+                    <div class="quick-headers">
+                        @foreach (var language in CodeSampleService.Languages)
+                        {
+                            <div
+                                @key="language.Id"
+                                class="@LanguagePillClass(language.Id)"
+                                @onclick="() => _language.Value = language.Id"
+                            >
+                                <text>@language.DisplayName</text>
+                            </div>
+                        }
+                    </div>
+                    <Button Class="ghost-button small" @onclick="CopyCode">
+                        <Icon Document="@LucideIcons.Copy" Size="13px" />
+                        <text>复制</text>
+                    </Button>
+                </div>
+                <text class="code-block">@CodeSampleService.Generate(_language.Value, R, S.ActiveEnvironment.Value)</text>
+            </div>
+        }
+        else
+        {
+            <div class="protocol-panel">
+                <div class="protocol-head">
+                    <text class="protocol-title">@R.Protocol</text>
+                    <text class="muted">@ProtocolHint</text>
+                </div>
+
+                @if (R.Protocol == RequestProtocol.Http)
+                {
+                    <div class="protocol-empty">
+                        <text>当前使用 HTTP：参数、请求头、授权与请求体在各自页签中编辑。</text>
+                        <text class="muted">切换到 WebSocket / Socket.IO / TCP / SOAP / gRPC 后，这里会显示对应的协议字段。</text>
+                    </div>
+                }
+                else
+                {
+                    @if (R.Protocol is RequestProtocol.WebSocket or RequestProtocol.SocketIo or RequestProtocol.Tcp)
+                    {
+                        <div class="field-row">
+                            <text class="field-label">消息格式</text>
+                            <div class="field-control">
+                                <div class="quick-headers">
+                                    <div class="@TextFormatPillClass" @onclick="UseTextFormat">
+                                        <text>文本</text>
+                                    </div>
+                                    <div class="@HexFormatPillClass" @onclick="UseHexFormat">
+                                        <text>Hex</text>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    @if (R.Protocol == RequestProtocol.SocketIo)
+                    {
+                        <div class="field-row">
+                            <text class="field-label">事件名</text>
+                            <div class="field-control">
+                                <TextBox Text="@R.SocketIoEvent" TextChanged="OnSocketIoEventChanged" Watermark="message" />
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <text class="field-label">命名空间</text>
+                            <div class="field-control">
+                                <TextBox Text="@R.SocketIoNamespace" TextChanged="OnSocketIoNamespaceChanged" Watermark="/" />
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <text class="field-label">路径</text>
+                            <div class="field-control">
+                                <TextBox Text="@R.SocketIoPath" TextChanged="OnSocketIoPathChanged" Watermark="/socket.io" />
+                            </div>
+                        </div>
+                    }
+
+                    @if (R.Protocol == RequestProtocol.Tcp)
+                    {
+                        <div class="field-row">
+                            <text class="field-label">行结束符</text>
+                            <div class="field-control">
+                                <div class="quick-headers">
+                                    <div class="@TerminatorPillClass("None")" @onclick="UseNoTerminator">
+                                        <text>无</text>
+                                    </div>
+                                    <div class="@TerminatorPillClass("LF")" @onclick="UseLfTerminator">
+                                        <text>LF</text>
+                                    </div>
+                                    <div class="@TerminatorPillClass("CRLF")" @onclick="UseCrlfTerminator">
+                                        <text>CRLF</text>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <text class="field-label">TLS</text>
+                            <div class="field-control">
+                                <CheckBox IsChecked="@R.TcpUseTls" IsCheckedChanged="OnTcpTlsChanged" AriaLabel="TCP 使用 TLS" />
+                            </div>
+                        </div>
+                    }
+
+                    @if (R.Protocol == RequestProtocol.Soap)
+                    {
+                        <div class="field-row">
+                            <text class="field-label">SOAP 版本</text>
+                            <div class="field-control">
+                                <div class="quick-headers">
+                                    <div class="@SoapVersionPillClass("1.1")" @onclick="UseSoap11">
+                                        <text>1.1</text>
+                                    </div>
+                                    <div class="@SoapVersionPillClass("1.2")" @onclick="UseSoap12">
+                                        <text>1.2</text>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <text class="field-label">SOAPAction</text>
+                            <div class="field-control">
+                                <TextBox Text="@R.SoapAction" TextChanged="OnSoapActionChanged" Watermark="urn:example:Operation" />
+                            </div>
+                        </div>
+                    }
+
+                    @if (R.Protocol == RequestProtocol.Grpc)
+                    {
+                        <div class="field-row">
+                            <text class="field-label">服务</text>
+                            <div class="field-control">
+                                <TextBox Text="@R.GrpcService" TextChanged="OnGrpcServiceChanged" Watermark="helloworld.Greeter" />
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <text class="field-label">方法</text>
+                            <div class="field-control">
+                                <TextBox Text="@R.GrpcMethod" TextChanged="OnGrpcMethodChanged" Watermark="SayHello" />
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <text class="field-label">Deadline</text>
+                            <div class="field-control">
+                                <input class="timeout-input wide" value="@R.GrpcDeadlineSeconds.ToString()" @oninput="OnGrpcDeadlineInput" aria-label="gRPC deadline 秒" />
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <text class="field-label">TLS</text>
+                            <div class="field-control">
+                                <CheckBox IsChecked="@R.GrpcUseTls" IsCheckedChanged="OnGrpcTlsChanged" AriaLabel="gRPC 使用 TLS" />
+                            </div>
+                        </div>
+                    }
+
+                    @if (R.Protocol is RequestProtocol.WebSocket or RequestProtocol.SocketIo or RequestProtocol.Tcp or RequestProtocol.Soap or RequestProtocol.Grpc)
+                    {
+                        <div class="field-row">
+                            <text class="field-label">消息内容</text>
+                            <div class="field-control">
+                                <TextBox
+                                    Class="body-input protocol-body"
+                                    Text="@R.MessageBody"
+                                    TextChanged="OnMessageBodyChanged"
+                                    AcceptsReturn="true"
+                                    Watermark="@MessageWatermark"
+                                />
+                            </div>
+                        </div>
+                        @if (R.Protocol != RequestProtocol.Grpc)
+                        {
+                            <div class="field-row">
+                                <text class="field-label">等待毫秒</text>
+                                <div class="field-control">
+                                    <input class="timeout-input wide" value="@R.WaitMilliseconds.ToString()" @oninput="OnWaitInput" aria-label="等待回复毫秒" />
+                                </div>
+                            </div>
+                        }
+                    }
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    public WorkbenchStore S { get; set; } = null!;
+
+    public RequestItem R { get; set; } = null!;
+
+    readonly State<int> _tab = new(0);
+    readonly State<int> _rowsVersion = new(0);
+    readonly State<string> _language = new("csharp");
+
+    protected override void OnMount()
+    {
+        if (
+            int.TryParse(Environment.GetEnvironmentVariable("POSTAWA_TAB"), out var tab)
+            && tab >= 0
+            && tab < Tabs.Length
+        )
+        {
+            _tab.Value = tab;
+        }
+    }
+
+    static readonly (int Index, string Name)[] Tabs =
+    [
+        (0, "参数"),
+        (1, "请求头"),
+        (2, "授权"),
+        (3, "请求体"),
+        (4, "cURL"),
+        (5, "调用代码"),
+        (6, "协议"),
+    ];
+
+    static readonly string[] Locations = ["请求头", "查询参数"];
+
+    string ResponseToggleClass =>
+        S.IsResponseExpanded.Value ? "mini-toggle active" : "mini-toggle";
+
+    string BodyWatermark =>
+        R.BodyMode == "Json"
+            ? "{\n  \"name\": \"PostAwa\",\n  \"message\": \"你好，接口\"\n}"
+            : "请求体内容";
+
+    string TabClass(int index) => _tab.Value == index ? "editor-tab active" : "editor-tab";
+
+    string ModePillClass(string mode) => R.BodyMode == mode ? "pill active" : "pill";
+
+    string LanguagePillClass(string id) => _language.Value == id ? "pill active" : "pill";
+
+    readonly State<string> _status = new(string.Empty);
+    readonly State<string> _callbackText = new(string.Empty);
+    readonly State<bool> _busy = new(false);
+    readonly State<bool> _manualCallback = new(false);
+
+    OidcEndpoints? _oauthEndpoints;
+    string _oauthVerifier = string.Empty;
+    string _oauthState = string.Empty;
+
+    static readonly string[] GrantTypes = ["授权码 + PKCE", "客户端凭据"];
+
+    AuthorizationProfile OAuthProfile => R.Auth.EnsureOAuth2();
+
+    int GrantIndex => OAuthProfile.IsClientCredentials ? 1 : 0;
+
+    string OAuthStatusText =>
+        !OAuthProfile.HasAccessToken
+            ? "未登录"
+            : OAuthProfile.IsTokenExpired
+                ? "令牌已过期"
+                : "已获取令牌";
+
+    string OAuthExpiryText =>
+        OAuthProfile.ExpiresAt is { } expires
+            ? expires.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss")
+            : "—";
+
+    void OnGrantChanged(int index)
+    {
+        OAuthProfile.GrantType =
+            index == 1 ? OAuthGrantTypes.ClientCredentials : OAuthGrantTypes.AuthorizationCode;
+        S.MarkDirty();
+    }
+
+    void OnDiscoveryChanged(string value)
+    {
+        OAuthProfile.DiscoveryUrl = value;
+        S.MarkDirty();
+    }
+
+    void OnClientIdChanged(string value)
+    {
+        OAuthProfile.ClientId = value;
+        S.MarkDirty();
+    }
+
+    void OnClientSecretChanged(string value)
+    {
+        OAuthProfile.ClientSecret = value;
+        S.MarkDirty();
+    }
+
+    void OnScopesChanged(string value)
+    {
+        OAuthProfile.Scopes = value;
+        S.MarkDirty();
+    }
+
+    void OnRedirectChanged(string value)
+    {
+        OAuthProfile.RedirectUri = value;
+        S.MarkDirty();
+    }
+
+    void OnCallbackChanged(string value)
+    {
+        _callbackText.Value = value;
+    }
+
+    async void AcquireToken()
+    {
+        if (_busy.Value)
+        {
+            return;
+        }
+
+        var profile = OAuthProfile;
+        var problem = profile.FindConfigurationProblem();
+        if (problem is not null)
+        {
+            _status.Value = problem;
+            return;
+        }
+
+        _busy.Value = true;
+        _manualCallback.Value = false;
+        _status.Value = "正在准备授权…";
+        var service = new AuthorizationService();
+        try
+        {
+            if (profile.IsClientCredentials)
+            {
+                await service.AcquireClientCredentialsAsync(profile);
+                _status.Value = "已获取访问令牌。";
+            }
+            else
+            {
+                var endpoints = await service.DiscoverAsync(profile);
+                var pkce = OidcAuthService.CreatePkce();
+                _oauthEndpoints = endpoints;
+                _oauthVerifier = pkce.Verifier;
+                _oauthState = OidcAuthService.CreateState();
+                var uri = AuthorizationService.BuildAuthorizationUri(
+                    profile,
+                    endpoints,
+                    _oauthState,
+                    pkce.Challenge
+                );
+
+                SystemBrowserLauncher.Open(uri);
+                _status.Value = "已在浏览器打开授权页，等待回调…";
+                if (LoopbackRedirectListener.IsLoopbackRedirect(profile.RedirectUri))
+                {
+                    using var listener = LoopbackRedirectListener.Start(profile.RedirectUri);
+                    using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+                    var callback = await listener.WaitForCallbackAsync(cts.Token);
+                    await CompleteSignInAsync(callback);
+                }
+                else
+                {
+                    _manualCallback.Value = true;
+                    _status.Value = "授权服务器不支持本机回调，请粘贴完整回调地址后完成登录。";
+                }
+            }
+
+            S.MarkDirty();
+            S.Persist();
+        }
+        catch (OperationCanceledException)
+        {
+            _status.Value = "登录超时或已取消，可重新尝试。";
+        }
+        catch (OidcException exception)
+        {
+            _status.Value = exception.Message;
+        }
+        catch (Exception exception)
+        {
+            _status.Value = $"授权失败：{exception.Message}";
+            Log.Warning(exception, "OAuth 登录失败");
+        }
+        finally
+        {
+            _busy.Value = false;
+        }
+    }
+
+    async void CompleteManual()
+    {
+        if (!Uri.TryCreate(_callbackText.Value.Trim(), UriKind.Absolute, out var callback))
+        {
+            _status.Value = "回调地址不是有效的 URL。";
+            return;
+        }
+
+        _busy.Value = true;
+        try
+        {
+            await CompleteSignInAsync(callback);
+            S.MarkDirty();
+            S.Persist();
+        }
+        catch (Exception exception)
+        {
+            _status.Value = $"换取令牌失败：{exception.Message}";
+        }
+        finally
+        {
+            _busy.Value = false;
+        }
+    }
+
+    async Task CompleteSignInAsync(Uri callback)
+    {
+        if (_oauthEndpoints is not { } endpoints || _oauthVerifier.Length == 0)
+        {
+            _status.Value = "登录会话已失效，请重新点击登录。";
+            return;
+        }
+
+        if (
+            !OidcAuthService.TryMatchCallback(
+                callback,
+                OAuthProfile.RedirectUri,
+                out var result
+            )
+        )
+        {
+            _status.Value = "回调地址与配置的 Redirect URI 不匹配。";
+            return;
+        }
+
+        if (!string.Equals(result.State, _oauthState, StringComparison.Ordinal))
+        {
+            _status.Value = "回调 state 与本次登录不匹配，已中止换取令牌。";
+            return;
+        }
+
+        if (result.Error is not null)
+        {
+            _status.Value =
+                result.ErrorDescription is { Length: > 0 } description
+                    ? $"授权服务器拒绝登录：{description}"
+                    : $"授权服务器拒绝登录：{result.Error}";
+            return;
+        }
+
+        if (result.Code is not { Length: > 0 } code)
+        {
+            _status.Value = "回调里没有授权码，请重新登录。";
+            return;
+        }
+
+        _status.Value = "正在用授权码换取令牌…";
+        await new AuthorizationService().SignInAsync(
+            OAuthProfile,
+            endpoints,
+            code,
+            _oauthVerifier
+        );
+        _status.Value = "登录成功，令牌已保存。";
+        _manualCallback.Value = false;
+        _oauthVerifier = string.Empty;
+        _oauthEndpoints = null;
+    }
+
+    string TextFormatPillClass =>
+        R.MessageFormat == "Hex" ? "pill" : "pill active";
+    string HexFormatPillClass =>
+        R.MessageFormat == "Hex" ? "pill active" : "pill";
+
+    string TerminatorPillClass(string value) =>
+        string.Equals(R.TcpTerminator, value, StringComparison.OrdinalIgnoreCase)
+            ? "pill active"
+            : "pill";
+
+    string SoapVersionPillClass(string version) =>
+        string.Equals(R.SoapVersion, version, StringComparison.Ordinal) ? "pill active" : "pill";
+
+    string ProtocolHint => RequestProtocol.Normalize(R.Protocol) switch
+    {
+        RequestProtocol.WebSocket => "发送一条消息后，在等待窗口内收集回复帧并自动断开。",
+        RequestProtocol.SocketIo => "Engine.IO v4 WebSocket 传输：握手、连接命名空间、发送一个事件并收集回执。",
+        RequestProtocol.Tcp => "支持 host:port、tcp:// 与 tls://；文本可追加 LF / CRLF，Hex 按原始字节发送。",
+        RequestProtocol.Soap => "1.1 自动补 SOAPAction 与 text/xml；1.2 使用 application/soap+xml。",
+        RequestProtocol.Grpc => "通过服务端反射读取描述符，一元调用，请求 JSON 动态转 protobuf。",
+        _ => "HTTP 请求的地址、参数与请求体在其它页签中编辑。",
+    };
+
+    string MessageWatermark => RequestProtocol.Normalize(R.Protocol) switch
+    {
+        RequestProtocol.Soap => "<GetUser><id>1</id></GetUser>（Body 片段，或完整 Envelope）",
+        RequestProtocol.Grpc => "{\n  \"name\": \"PostAwa\"\n}",
+        RequestProtocol.Tcp => "hello",
+        _ => "{\"type\":\"ping\"}",
+    };
+
+    void OnProtocolChanged(int index)
+    {
+        S.SetProtocol(R, index);
+    }
+
+    void UseTextFormat()
+    {
+        R.MessageFormat = "Text";
+        S.MarkDirty();
+    }
+
+    void UseHexFormat()
+    {
+        R.MessageFormat = "Hex";
+        S.MarkDirty();
+    }
+
+    void UseNoTerminator()
+    {
+        R.TcpTerminator = "None";
+        S.MarkDirty();
+    }
+
+    void UseLfTerminator()
+    {
+        R.TcpTerminator = "LF";
+        S.MarkDirty();
+    }
+
+    void UseCrlfTerminator()
+    {
+        R.TcpTerminator = "CRLF";
+        S.MarkDirty();
+    }
+
+    void UseSoap11()
+    {
+        R.SoapVersion = "1.1";
+        S.MarkDirty();
+    }
+
+    void UseSoap12()
+    {
+        R.SoapVersion = "1.2";
+        S.MarkDirty();
+    }
+
+    void OnMessageBodyChanged(string value)
+    {
+        R.MessageBody = value;
+        S.MarkDirty();
+    }
+
+    void OnWaitInput(InputEvent e)
+    {
+        if (int.TryParse(e.Value, out var milliseconds))
+        {
+            R.WaitMilliseconds = Math.Clamp(milliseconds, 100, 60000);
+            S.MarkDirty();
+        }
+    }
+
+    void OnSocketIoEventChanged(string value)
+    {
+        R.SocketIoEvent = value;
+        S.MarkDirty();
+    }
+
+    void OnSocketIoNamespaceChanged(string value)
+    {
+        R.SocketIoNamespace = value;
+        S.MarkDirty();
+    }
+
+    void OnSocketIoPathChanged(string value)
+    {
+        R.SocketIoPath = value;
+        S.MarkDirty();
+    }
+
+    void OnTcpTlsChanged(bool? value)
+    {
+        R.TcpUseTls = value == true;
+        S.MarkDirty();
+    }
+
+    void OnSoapActionChanged(string value)
+    {
+        R.SoapAction = value;
+        S.MarkDirty();
+    }
+
+    void OnGrpcServiceChanged(string value)
+    {
+        R.GrpcService = value;
+        S.MarkDirty();
+    }
+
+    void OnGrpcMethodChanged(string value)
+    {
+        R.GrpcMethod = value;
+        S.MarkDirty();
+    }
+
+    void OnGrpcDeadlineInput(InputEvent e)
+    {
+        if (int.TryParse(e.Value, out var seconds))
+        {
+            R.GrpcDeadlineSeconds = Math.Clamp(seconds, 0, 300);
+            S.MarkDirty();
+        }
+    }
+
+    void OnGrpcTlsChanged(bool? value)
+    {
+        R.GrpcUseTls = value == true;
+        S.MarkDirty();
+    }
+
+    void AddContentType()
+    {
+        QuickHeader("Content-Type", "application/json");
+    }
+
+    void AddAccept()
+    {
+        QuickHeader("Accept", "application/json");
+    }
+
+    void AddAuthorization()
+    {
+        QuickHeader("Authorization", "Bearer ");
+    }
+
+    void AddUserAgent()
+    {
+        QuickHeader("User-Agent", "PostAwa/1.0");
+    }
+
+    void OnNameChanged(string value)
+    {
+        R.Name = value;
+        S.RebuildTree();
+        S.MarkDirty();
+    }
+
+    void OnUrlChanged(string value)
+    {
+        R.Url = value;
+        S.MarkDirty();
+    }
+
+    void OnMethodChanged(int index)
+    {
+        S.SetMethod(R, index);
+    }
+
+    void OnTimeoutInput(InputEvent e)
+    {
+        if (int.TryParse(e.Value, out var seconds))
+        {
+            R.TimeoutSeconds = Math.Clamp(seconds, 0, 3600);
+            S.MarkDirty();
+        }
+    }
+
+    void Save()
+    {
+        S.Persist();
+        S.ShowToast("工作区已保存");
+    }
+
+    void Send()
+    {
+        S.SaveIfDirty();
+        _ = S.SendAsync();
+    }
+
+    void SetEnabled(KeyValueRow row, bool? value)
+    {
+        row.IsEnabled = value == true;
+        S.MarkDirty();
+    }
+
+    void SetKey(KeyValueRow row, string value)
+    {
+        row.Key = value;
+        _rowsVersion.Value++;
+        S.MarkDirty();
+    }
+
+    void SetValue(KeyValueRow row, string value)
+    {
+        row.Value = value;
+        _rowsVersion.Value++;
+        S.MarkDirty();
+    }
+
+    void AddRow(System.Collections.ObjectModel.ObservableCollection<KeyValueRow> rows)
+    {
+        if (rows is EditableRowCollection editable)
+        {
+            editable.AddRow(string.Empty, string.Empty);
+        }
+
+        _rowsVersion.Value++;
+        S.MarkDirty();
+    }
+
+    void RemoveRow(System.Collections.ObjectModel.ObservableCollection<KeyValueRow> rows, KeyValueRow row)
+    {
+        if (rows.Count > 1)
+        {
+            rows.Remove(row);
+            if (rows is EditableRowCollection editable)
+            {
+                editable.EnsureTrailingRow();
+            }
+        }
+        else
+        {
+            row.Key = string.Empty;
+            row.Value = string.Empty;
+        }
+
+        _rowsVersion.Value++;
+        S.MarkDirty();
+    }
+
+    void QuickHeader(string key, string value)
+    {
+        R.Headers.AddRow(key, value);
+        _rowsVersion.Value++;
+        S.MarkDirty();
+    }
+
+    void OnAuthTypeChanged(int index)
+    {
+        S.SetAuthType(R, index);
+    }
+
+    void OnTokenChanged(string value)
+    {
+        R.Auth.Token = value;
+        S.MarkDirty();
+    }
+
+    void OnUsernameChanged(string value)
+    {
+        R.Auth.Username = value;
+        S.MarkDirty();
+    }
+
+    void OnPasswordChanged(string value)
+    {
+        R.Auth.Password = value;
+        S.MarkDirty();
+    }
+
+    void OnApiKeyNameChanged(string value)
+    {
+        R.Auth.ApiKeyName = value;
+        S.MarkDirty();
+    }
+
+    void OnApiKeyValueChanged(string value)
+    {
+        R.Auth.ApiKeyValue = value;
+        S.MarkDirty();
+    }
+
+    void OnLocationChanged(int index)
+    {
+        R.Auth.ApiKeyLocation = index == 1 ? AuthKinds.InQuery : AuthKinds.InHeader;
+        S.MarkDirty();
+    }
+
+    void OnBodyChanged(string value)
+    {
+        R.Body = value;
+        S.MarkDirty();
+    }
+
+    void OnGraphQlQueryChanged(string value)
+    {
+        R.GraphQlQuery = value;
+        S.MarkDirty();
+    }
+
+    void OnGraphQlVariablesChanged(string value)
+    {
+        R.GraphQlVariables = value;
+        S.MarkDirty();
+    }
+
+    void FormatBody()
+    {
+        try
+        {
+            var node = System.Text.Json.Nodes.JsonNode.Parse(R.Body);
+            R.Body = node?.ToJsonString(new System.Text.Json.JsonSerializerOptions
+            {
+                WriteIndented = true,
+            }) ?? R.Body;
+            S.MarkDirty();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            S.ShowToast("请求体不是合法 JSON，无法格式化");
+        }
+    }
+
+    void MinifyBody()
+    {
+        try
+        {
+            var node = System.Text.Json.Nodes.JsonNode.Parse(R.Body);
+            R.Body = node?.ToJsonString() ?? R.Body;
+            S.MarkDirty();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            S.ShowToast("请求体不是合法 JSON，无法压缩");
+        }
+    }
+
+    async void CopyCurl()
+    {
+        if (Root?.Input?.Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        await clipboard.SetTextAsync(S.BuildCurl(R));
+        S.ShowToast("cURL 已复制");
+    }
+
+    async void CopyCode()
+    {
+        if (Root?.Input?.Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        await clipboard.SetTextAsync(
+            CodeSampleService.Generate(_language.Value, R, S.ActiveEnvironment.Value)
+        );
+        S.ShowToast("调用代码已复制");
+    }
+
+    static string BodyModeLabel(string mode) =>
+        mode switch
+        {
+            "None" => "无",
+            "Json" => "JSON",
+            "Text" => "文本",
+            "GraphQL" => "GraphQL",
+            _ => mode,
+        };
+}

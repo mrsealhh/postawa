@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <RootNamespace>PostAwa</RootNamespace>
+        <Version>1.0.0</Version>
+        <AssemblyTitle>PostAwa</AssemblyTitle>
+        <Description>PostSharp 的 AwAUI 复刻版：纯 C# 自绘接口调试工作台</Description>
+        <AssemblyName>PostAwa</AssemblyName>
+        <AwAUIUseDesktop>true</AwAUIUseDesktop>
+        <InvariantGlobalization>false</InvariantGlobalization>
+        <ApplicationManifest>app.manifest</ApplicationManifest>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="AwAUI" Version="0.2.4" />
+        <PackageReference Include="AwAUI.Desktop" Version="0.2.4" />
+        <PackageReference Include="AwAUI.Desktop.Windows" Version="0.2.4" />
+        <PackageReference Include="AwAUI.Markup" Version="0.2.4" />
+        <PackageReference Include="AwAUI.Controls" Version="0.2.4" />
+        <PackageReference Include="AwAUI.Themes.Fluent" Version="0.2.4" />
+        <PackageReference Include="AwAUI.Mvvm" Version="0.2.4" />
+        <PackageReference Include="AwAUI.Icons.Lucide" Version="0.2.4" />
+        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+        <PackageReference Include="Google.Protobuf" Version="3.19.4" />
+        <PackageReference Include="Grpc.Net.Client" Version="2.57.0" />
+        <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
+        <PackageReference Include="Serilog" Version="4.3.0" />
+        <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+        <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.13" />
+        <PackageReference Include="YamlDotNet" Version="16.3.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\PostSharp.Core\PostSharp.Core.csproj" />
+        <ProjectReference Include="..\PostSharp.Storage.Abstractions\PostSharp.Storage.Abstractions.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Serilog" />
+        <Using Include="PostSharp.Storage.Abstractions" />
+        <Using Include="PostSharp.Models" />
+        <Using Include="PostSharp.Services" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <AwAUIGlobalStylesheet Include="Styles\app.css" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- 交互型工具更需要尽早归还空堆，与 PostSharp 保持同样的 GC 策略便于对比。 -->
+        <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
+    </ItemGroup>
+</Project>

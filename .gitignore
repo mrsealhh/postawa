@@ -1,0 +1,13 @@
+# 构建输出
+bin/
+obj/
+
+# 本地数据（SQLite 工作区、审计、日志）
+.postawa/
+artifacts/
+
+# IDE
+.vs/
+.idea/
+*.user
+*.suo

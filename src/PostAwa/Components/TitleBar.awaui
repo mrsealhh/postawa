@@ -1,0 +1,84 @@
+<div class="title-bar">
+    <div class="title-drag" @onpointerdown="BeginDrag">
+        <div class="brand-mark">
+            <text class="brand-letter">P</text>
+        </div>
+        <div class="brand-text">
+            <text class="brand-name">PostAwa</text>
+            <text class="brand-sub">轻量接口调试 · AwAUI</text>
+        </div>
+    </div>
+
+    <div class="title-actions">
+        <div class="env-picker">
+            <ComboBox
+                ItemsSource="@S.EnvironmentNames"
+                SelectedIndex="@S.EnvironmentIndex"
+                SelectedIndexChanged="OnEnvironmentChanged"
+                Placeholder="选择环境"
+                AriaLabel="当前环境"
+            />
+        </div>
+        <Button Class="tool-button" @onclick="() => S.IsEnvironmentOpen.Value = true">
+            <Icon Document="@LucideIcons.Sun" Size="15px" />
+            <text>环境变量</text>
+        </Button>
+        <Button Class="tool-button" @onclick="() => S.IsMcpOpen.Value = true">
+            <Icon Document="@LucideIcons.RefreshCw" Size="15px" />
+            <text>MCP 接入</text>
+        </Button>
+        <Button Class="tool-button" @onclick="() => S.OpenManagement()">
+            <Icon Document="@LucideIcons.LayoutDashboard" Size="15px" />
+            <text>管理层</text>
+        </Button>
+        <Button Class="tool-button" @onclick="() => S.IsAboutOpen.Value = true">
+            <Icon Document="@LucideIcons.Info" Size="15px" />
+            <text>关于</text>
+        </Button>
+        <Button Class="tool-button" @onclick="() => S.IsSettingsOpen.Value = true">
+            <Icon Document="@LucideIcons.Settings" Size="15px" />
+            <text>设置</text>
+        </Button>
+        <div class="window-actions">
+            <div class="window-button" @onclick="Minimize" aria-label="最小化">
+                <Icon Document="@LucideIcons.Minus" Size="14px" />
+            </div>
+            <div class="window-button" @onclick="ToggleMaximize" aria-label="最大化">
+                <div class="maximize-glyph"></div>
+            </div>
+            <div class="window-button close" @onclick="Close" aria-label="关闭">
+                <Icon Document="@LucideIcons.X" Size="14px" />
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    public WorkbenchStore S { get; set; } = null!;
+
+    void BeginDrag()
+    {
+        HostWindow?.BeginDragMove();
+    }
+
+    void Minimize()
+    {
+        HostWindow?.Minimize();
+    }
+
+    void ToggleMaximize()
+    {
+        HostWindow?.ToggleMaximize();
+    }
+
+    void Close()
+    {
+        S.SaveIfDirty();
+        HostWindow?.Close();
+    }
+
+    void OnEnvironmentChanged(int index)
+    {
+        S.SetEnvironment(index);
+    }
+}

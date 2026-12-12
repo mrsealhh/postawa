@@ -1,0 +1,113 @@
+<div class="overlay">
+    <div class="overlay-backdrop" @onclick="Close"></div>
+    <div class="modal import-modal">
+        <div class="modal-head">
+            <div class="modal-title">
+                <Icon Document="@LucideIcons.ArrowDown" Size="17px" />
+                <text>导入请求</text>
+            </div>
+            <div class="row-action" @onclick="Close" aria-label="关闭导入">
+                <Icon Document="@LucideIcons.X" Size="15px" />
+            </div>
+        </div>
+        <div class="modal-body">
+            <text class="import-hint">粘贴 cURL / PowerShell 命令，或 Postman、HAR、Insomnia、Hoppscotch 导出的 JSON。格式按内容自动识别。</text>
+            <textarea
+                class="import-input"
+                value="@_content.Value"
+                @oninput="OnInput"
+                placeholder="curl 'https://api.example.com/users' -H 'Accept: application/json'"
+            ></textarea>
+            <div class="import-actions">
+                <Button Class="ghost-button small" @onclick="PickFile">
+                    <Icon Document="@LucideIcons.Folder" Size="13px" />
+                    <text>从文件选择</text>
+                </Button>
+                <text class="muted">支持 .json / .yaml / .har / .sh / .ps1 / .txt</text>
+            </div>
+            @if (_message.Value.Length > 0)
+            {
+                <text class="import-result">@_message.Value</text>
+            }
+        </div>
+        <div class="modal-foot">
+            <text class="foot-hint">导入结果会追加到左侧集合，可继续编辑后再发送。</text>
+            <Button Class="ghost-button" @onclick="Close">
+                <text>关闭</text>
+            </Button>
+            <Button Class="primary-button" @onclick="Import">
+                <Icon Document="@LucideIcons.Check" Size="14px" />
+                <text>导入</text>
+            </Button>
+        </div>
+    </div>
+</div>
+
+@code {
+    public WorkbenchStore S { get; set; } = null!;
+
+    readonly State<string> _content = new(string.Empty);
+    readonly State<string> _message = new(string.Empty);
+
+    void OnInput(InputEvent e)
+    {
+        _content.Value = e.Value;
+    }
+
+    void Import()
+    {
+        var result = S.ImportFromText("pasted-content.txt", _content.Value);
+        _message.Value = result;
+        if (result.StartsWith("已导入", StringComparison.Ordinal))
+        {
+            S.ShowToast(result);
+            _content.Value = string.Empty;
+            Close();
+        }
+    }
+
+    async void PickFile()
+    {
+        if (Root?.StorageProvider is not { } provider)
+        {
+            _message.Value = "当前宿主不支持文件选择，请直接粘贴内容。";
+            return;
+        }
+
+        try
+        {
+            var file = await provider.OpenFileAsync(
+                new AwAUI.Platform.FilePickerOptions
+                {
+                    Title = "导入请求",
+                    AllowMultiple = false,
+                }
+            );
+            if (file is null)
+            {
+                return;
+            }
+
+            await using var stream = await file.OpenReadAsync();
+            using var reader = new StreamReader(stream);
+            var content = await reader.ReadToEndAsync();
+            var result = S.ImportFromText(file.Name, content);
+            _message.Value = result;
+            if (result.StartsWith("已导入", StringComparison.Ordinal))
+            {
+                S.ShowToast(result);
+                Close();
+            }
+        }
+        catch (Exception exception)
+        {
+            _message.Value = $"读取文件失败：{exception.Message}";
+            S.LogImportFailure(exception);
+        }
+    }
+
+    void Close()
+    {
+        S.IsImportOpen.Value = false;
+    }
+}

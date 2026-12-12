@@ -1,0 +1,317 @@
+<div class="overlay">
+    <div class="overlay-backdrop" @onclick="Close"></div>
+    <div class="modal mcp-modal">
+        <div class="modal-head">
+            <div class="modal-title">
+                <Icon Document="@LucideIcons.RefreshCw" Size="17px" />
+                <text>MCP 接入</text>
+            </div>
+            <div class="row-action" @onclick="Close" aria-label="关闭 MCP 面板">
+                <Icon Document="@LucideIcons.X" Size="15px" />
+            </div>
+        </div>
+
+        <div class="modal-body mcp-body">
+            <div class="mcp-status">
+                <div class="@StatusDotClass"></div>
+                <div class="mcp-status-text">
+                    <text class="mcp-status-title">@S.McpMessage.Value</text>
+                    <text class="muted">模型通过 MCP 调用本机工作台；服务只监听 127.0.0.1，不暴露到局域网。</text>
+                </div>
+                <CheckBox
+                    IsChecked="@S.IsMcpRunning.Value"
+                    IsCheckedChanged="OnEnabledChanged"
+                    AriaLabel="启用 MCP 服务"
+                />
+            </div>
+
+            <div class="mcp-endpoint">
+                <text class="mcp-label">端点</text>
+                <text class="code-inline">@S.McpEndpoint.Value</text>
+                <Button Class="ghost-button small" @onclick="CopyEndpoint">
+                    <Icon Document="@LucideIcons.Copy" Size="13px" />
+                    <text>复制</text>
+                </Button>
+            </div>
+
+            <text class="detail-section">访问控制</text>
+            <div class="mcp-toggle-row">
+                <div class="mcp-toggle-text">
+                    <text>要求 Bearer 令牌</text>
+                    <text class="muted">开启后每次 POST /mcp 都要带 Authorization 头。</text>
+                </div>
+                <CheckBox
+                    IsChecked="@S.Settings.McpRequireToken"
+                    IsCheckedChanged="OnRequireTokenChanged"
+                    AriaLabel="要求 Bearer 令牌"
+                />
+            </div>
+            <div class="mcp-toggle-row">
+                <div class="mcp-toggle-text">
+                    <text>只读模式</text>
+                    <text class="muted">隐藏所有写入与发送工具，只保留查询。</text>
+                </div>
+                <CheckBox
+                    IsChecked="@S.Settings.McpReadOnly"
+                    IsCheckedChanged="OnReadOnlyChanged"
+                    AriaLabel="MCP 只读模式"
+                />
+            </div>
+            <div class="mcp-toggle-row">
+                <div class="mcp-toggle-text">
+                    <text>允许模型发送请求</text>
+                    <text class="muted">关闭后 send_request 与 verify_endpoint 会被拒绝。</text>
+                </div>
+                <CheckBox
+                    IsChecked="@S.Settings.McpAllowSend"
+                    IsCheckedChanged="OnAllowSendChanged"
+                    AriaLabel="允许 MCP 发送请求"
+                />
+            </div>
+
+            @if (S.Settings.McpRequireToken)
+            {
+                <div class="mcp-token">
+                    <text class="mcp-label">令牌</text>
+                    <text class="code-inline">@TokenText</text>
+                    <Button Class="ghost-button small" @onclick="ToggleToken">
+                        <text>@(_showToken.Value ? "隐藏" : "显示")</text>
+                    </Button>
+                    <Button Class="ghost-button small" @onclick="CopyToken">
+                        <Icon Document="@LucideIcons.Copy" Size="13px" />
+                        <text>复制</text>
+                    </Button>
+                </div>
+            }
+
+            <text class="detail-section">客户端令牌（@S.GetMcpClientTokens().Count）</text>
+            @if (S.McpTokenVersion.Value < 0)
+            {
+                <text>unreachable</text>
+            }
+            <div class="mcp-token-list">
+                @foreach (var clientToken in S.GetMcpClientTokens())
+                {
+                    <div class="mcp-token-row" @key="clientToken.Id">
+                        <div class="mcp-tool-main">
+                            <text class="mcp-tool-name">@clientToken.Name</text>
+                            <text class="mcp-tool-desc">@TokenScopeText(clientToken) · @clientToken.CreatedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</text>
+                        </div>
+                        <Button Class="ghost-button small" @onclick="() => RevokeToken(clientToken.Id)">
+                            <text>吊销</text>
+                        </Button>
+                    </div>
+                }
+                @if (S.GetMcpClientTokens().Count == 0)
+                {
+                    <text class="history-empty">还没有按客户端签发的令牌。</text>
+                }
+            </div>
+            <div class="mcp-token-create">
+                <input class="mapping-input" value="@_tokenName.Value" @oninput="OnTokenName" placeholder="客户端名称" aria-label="客户端名称" />
+                <CheckBox IsChecked="@_allowSend.Value" IsCheckedChanged="value => _allowSend.Value = value == true" AriaLabel="允许发送" />
+                <text class="muted">发送</text>
+                <CheckBox IsChecked="@_allowWrite.Value" IsCheckedChanged="value => _allowWrite.Value = value == true" AriaLabel="允许写入" />
+                <text class="muted">写入</text>
+                <CheckBox IsChecked="@_allowAdmin.Value" IsCheckedChanged="value => _allowAdmin.Value = value == true" AriaLabel="允许管理" />
+                <text class="muted">管理</text>
+                <Button Class="ghost-button small" @onclick="CreateToken">
+                    <Icon Document="@LucideIcons.Plus" Size="13px" />
+                    <text>签发令牌</text>
+                </Button>
+            </div>
+            @if (_newToken.Value is { } created)
+            {
+                <div class="mcp-token-secret">
+                    <text class="mcp-label">新令牌</text>
+                    <text class="code-inline">@created.Token</text>
+                    <Button Class="ghost-button small" @onclick="CopyCreatedToken">
+                        <Icon Document="@LucideIcons.Copy" Size="13px" />
+                        <text>复制</text>
+                    </Button>
+                </div>
+            }
+
+            <text class="detail-section">客户端配置</text>
+            <text class="muted">把下面这段放进支持 HTTP MCP 的客户端配置（需要令牌时替换占位符）：</text>
+            <text class="code-block mcp-config">@S.McpConfigSample</text>
+            <div class="mcp-config-actions">
+                <Button Class="ghost-button small" @onclick="CopyConfig">
+                    <Icon Document="@LucideIcons.Copy" Size="13px" />
+                    <text>复制配置</text>
+                </Button>
+            </div>
+
+            <text class="detail-section">已注册工具（@S.McpToolInfos.Count）</text>
+            <div class="mcp-tools">
+                @foreach (var tool in S.McpToolInfos)
+                {
+                    <div class="mcp-tool" @key="tool.Name">
+                        <div class="mcp-tool-main">
+                            <text class="mcp-tool-name">@tool.Name</text>
+                            <text class="mcp-tool-desc">@tool.Description</text>
+                        </div>
+                        <span class="@ToolBadgeClass(tool)">@(tool.IsWrite ? "写入" : "只读")</span>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="modal-foot">
+            <text class="foot-hint">MCP 复用内置 Mock 的环回端口；关闭「启用」后立即断开。</text>
+            <Button Class="primary-button" @onclick="Close">
+                <text>完成</text>
+            </Button>
+        </div>
+    </div>
+</div>
+
+@code {
+    public WorkbenchStore S { get; set; } = null!;
+
+    string StatusDotClass => S.IsMcpRunning.Value ? "status-dot online" : "status-dot";
+
+    static string ToolBadgeClass(McpToolInfo tool) =>
+        tool.IsWrite ? "mcp-badge write" : "mcp-badge";
+
+    readonly State<bool> _showToken = new(false);
+    readonly State<string> _token = new(string.Empty);
+    readonly State<string> _tokenName = new(string.Empty);
+    readonly State<bool> _allowSend = new(true);
+    readonly State<bool> _allowWrite = new(true);
+    readonly State<bool> _allowAdmin = new(false);
+    readonly State<McpClientTokenSecret?> _newToken = new((McpClientTokenSecret?)null);
+
+    static string TokenScopeText(McpClientTokenInfo token)
+    {
+        var scopes = new List<string>();
+        if (token.AllowSend)
+        {
+            scopes.Add("发送");
+        }
+
+        if (token.AllowWrite)
+        {
+            scopes.Add("写入");
+        }
+
+        if (token.AllowAdmin)
+        {
+            scopes.Add("管理");
+        }
+
+        return scopes.Count == 0 ? "只读" : string.Join(" / ", scopes);
+    }
+
+    void OnTokenName(InputEvent e)
+    {
+        _tokenName.Value = e.Value;
+    }
+
+    void CreateToken()
+    {
+        _newToken.Value = S.CreateMcpClientToken(
+            _tokenName.Value,
+            _allowSend.Value,
+            _allowWrite.Value,
+            _allowAdmin.Value
+        );
+        _tokenName.Value = string.Empty;
+        S.ShowToast($"已签发客户端令牌「{_newToken.Value.Name}」");
+    }
+
+    void RevokeToken(string id)
+    {
+        S.RevokeMcpClientToken(id);
+        S.ShowToast("客户端令牌已吊销");
+    }
+
+    async void CopyCreatedToken()
+    {
+        if (_newToken.Value is { } created && Root?.Input?.Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(created.Token);
+            S.ShowToast("客户端令牌已复制");
+        }
+    }
+
+    string TokenText =>
+        !_showToken.Value
+            ? "••••••••••••"
+            : _token.Value.Length > 0
+                ? _token.Value
+                : "（点「显示」生成并查看）";
+
+    void OnEnabledChanged(bool? value)
+    {
+        S.SetMcpEnabled(value == true);
+    }
+
+    void OnRequireTokenChanged(bool? value)
+    {
+        S.SetMcpRequireToken(value == true);
+        if (value != true)
+        {
+            _showToken.Value = false;
+        }
+    }
+
+    void OnReadOnlyChanged(bool? value)
+    {
+        S.SetMcpReadOnly(value == true);
+    }
+
+    void OnAllowSendChanged(bool? value)
+    {
+        S.SetMcpAllowSend(value == true);
+    }
+
+    void ToggleToken()
+    {
+        if (!_showToken.Value && _token.Value.Length == 0)
+        {
+            _token.Value = S.McpToken;
+        }
+
+        _showToken.Value = !_showToken.Value;
+    }
+
+    async void CopyEndpoint()
+    {
+        if (Root?.Input?.Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(S.McpEndpoint.Value);
+            S.ShowToast("MCP 端点已复制");
+        }
+    }
+
+    async void CopyConfig()
+    {
+        if (Root?.Input?.Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(S.McpConfigSample);
+            S.ShowToast("MCP 配置已复制");
+        }
+    }
+
+    async void CopyToken()
+    {
+        if (Root?.Input?.Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        if (_token.Value.Length == 0)
+        {
+            _token.Value = S.McpToken;
+        }
+
+        await clipboard.SetTextAsync(_token.Value);
+        S.ShowToast("MCP 令牌已复制");
+    }
+
+    void Close()
+    {
+        S.IsMcpOpen.Value = false;
+    }
+}

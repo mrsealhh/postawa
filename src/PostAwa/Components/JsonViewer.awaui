@@ -1,0 +1,71 @@
+<div class="json-viewer">
+    <div class="json-search">
+        <Icon Document="@LucideIcons.Search" Size="13px" />
+        <input
+            value="@_query.Value"
+            @oninput="OnQuery"
+            placeholder="搜索响应内容"
+            aria-label="搜索响应内容"
+        />
+        <text class="muted">@_visible.Value.Count / @_lines.Value.Count 行</text>
+    </div>
+    @if (_visible.Value.Count == 0)
+    {
+        <text class="json-empty">没有匹配的行。</text>
+    }
+    @foreach (var line in _visible.Value)
+    {
+        <div class="json-line" @key="line.Number">
+            <span class="json-ln">@line.Number</span>
+            <span class="json-src">
+                @foreach (var token in line.Tokens)
+                {
+                    <span @key="token.Index" class="@token.Class">@token.Text</span>
+                }
+            </span>
+        </div>
+    }
+    @if (_truncated)
+    {
+        <div class="json-truncated">
+            <text>内容较长，主视图只展示前 @JsonHighlighter.MaxLines 行。</text>
+        </div>
+    }
+</div>
+
+@code {
+    public string Content { get; set; } = string.Empty;
+
+    readonly State<IReadOnlyList<JsonLine>> _lines = new([]);
+    readonly State<IReadOnlyList<JsonLine>> _visible = new([]);
+    readonly State<string> _query = new(string.Empty);
+    bool _truncated;
+
+    protected override void OnMount()
+    {
+        _lines.Value = JsonHighlighter.Build(Content);
+        _truncated = JsonHighlighter.IsTruncated(Content);
+        ApplyFilter();
+    }
+
+    void OnQuery(InputEvent e)
+    {
+        _query.Value = e.Value;
+        ApplyFilter();
+    }
+
+    void ApplyFilter()
+    {
+        var keyword = _query.Value.Trim();
+        _visible.Value =
+            keyword.Length == 0
+                ? _lines.Value
+                : _lines
+                    .Value.Where(line =>
+                        line.Tokens.Any(token =>
+                            token.Text.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                        )
+                    )
+                    .ToList();
+    }
+}

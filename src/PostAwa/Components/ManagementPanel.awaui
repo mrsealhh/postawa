@@ -1,0 +1,1016 @@
+<div class="overlay">
+    <div class="overlay-backdrop" @onclick="Close"></div>
+    <div class="modal management-modal">
+        <div class="modal-head">
+            <div class="modal-title">
+                <Icon Document="@LucideIcons.LayoutDashboard" Size="17px" />
+                <text>管理层</text>
+            </div>
+            <div class="mgmt-tabs">
+                <div class="@AuditTabClass" @onclick="ShowAudit">
+                    <text>审计</text>
+                </div>
+                <div class="@SuiteTabClass" @onclick="ShowSuites">
+                    <text>套件</text>
+                </div>
+                <div class="@TrashTabClass" @onclick="ShowTrash">
+                    <text>回收站</text>
+                </div>
+                <div class="@PipelineTabClass" @onclick="ShowPipelines">
+                    <text>流水线</text>
+                </div>
+            </div>
+            <div class="row-action" @onclick="Close" aria-label="关闭管理层">
+                <Icon Document="@LucideIcons.X" Size="15px" />
+            </div>
+        </div>
+
+        <div class="management-body">
+            @if (S.ManagementTab.Value == "审计")
+            {
+                <div class="mgmt-split">
+                    <div class="mgmt-list">
+                        <div class="mgmt-toolbar">
+                            <input
+                                class="mgmt-search"
+                                value="@_auditFilter.Value"
+                                @oninput="OnAuditFilter"
+                                placeholder="搜索名称、URL、来源"
+                                aria-label="搜索审计"
+                            />
+                            <div class="row-action" @onclick="() => S.ClearAudit()" aria-label="清空审计">
+                                <Icon Document="@LucideIcons.X" Size="14px" />
+                            </div>
+                        </div>
+                        <div class="mgmt-rows">
+                            @if (FilteredAudit().Count == 0)
+                            {
+                                <div class="empty-tree">
+                                    <text>还没有审计记录</text>
+                                    <text class="muted">发送一次请求后，来源、状态、耗时与 cURL 都会记录在这里。</text>
+                                </div>
+                            }
+                            @foreach (var entry in FilteredAudit())
+                            {
+                                <div
+                                    @key="entry.Id"
+                                    class="@AuditRowClass(entry)"
+                                    @onclick="() => S.SelectAudit(entry)"
+                                >
+                                    <span class="@AuditDotClass(entry)"></span>
+                                    <span class="@MethodClass(entry.Method)">@entry.Method</span>
+                                    <div class="mgmt-row-main">
+                                        <text class="mgmt-row-title">@entry.RequestName</text>
+                                        <text class="mgmt-row-sub">@entry.Timestamp.LocalDateTime.ToString("MM-dd HH:mm:ss") · @entry.Source</text>
+                                    </div>
+                                    <span class="@StatusClass(entry)">@entry.StatusLabel</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="mgmt-detail">
+                        @if (S.SelectedAuditEntry.Value is { } audit)
+                        {
+                            <div class="detail-head">
+                                <div class="detail-title">
+                                    <span class="@MethodClass(audit.Method)">@audit.Method</span>
+                                    <text>@audit.RequestName</text>
+                                </div>
+                                <div class="detail-actions">
+                                    @if (audit.RequestId is { } requestId && S.FindRequest(requestId) is not null)
+                                    {
+                                        <Button Class="ghost-button small" @onclick="() => OpenRequest(requestId)">
+                                            <text>打开原请求</text>
+                                        </Button>
+                                    }
+                                    <Button Class="ghost-button small" @onclick="() => S.DeleteAudit(audit)">
+                                        <text>删除记录</text>
+                                    </Button>
+                                </div>
+                            </div>
+                            <div class="detail-meta">
+                                <text>@audit.Timestamp.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss")</text>
+                                <text>·</text>
+                                <text>@audit.StatusLabel</text>
+                                <text>·</text>
+                                <text>@audit.ElapsedMs ms</text>
+                                <text>·</text>
+                                <text>@audit.SizeText</text>
+                                <text>·</text>
+                                <text>来源 @audit.Source · 权限 @audit.Permission</text>
+                            </div>
+                            <text class="detail-url">@audit.Url</text>
+                            @if (!string.IsNullOrEmpty(audit.Error))
+                            {
+                                <div class="response-warning">
+                                    <Icon Document="@LucideIcons.TriangleAlert" Size="14px" />
+                                    <text>@audit.Error</text>
+                                </div>
+                            }
+                            <text class="detail-section">cURL</text>
+                            <text class="code-block">@audit.Curl</text>
+                            <text class="detail-section">请求头</text>
+                            <text class="code-block">@audit.RequestHeaders</text>
+                            @if (audit.RequestBodyPreview.Length > 0)
+                            {
+                                <text class="detail-section">请求体</text>
+                                <text class="code-block">@audit.RequestBodyPreview</text>
+                            }
+                            <text class="detail-section">响应头</text>
+                            <text class="code-block">@audit.ResponseHeaders</text>
+                            <text class="detail-section">响应体预览</text>
+                            <text class="code-block">@audit.ResponseBodyPreview</text>
+                        }
+                        else
+                        {
+                            <div class="empty-tree">
+                                <text>选择左侧一条审计记录</text>
+                                <text class="muted">详情包含 cURL、请求头、请求体与响应预览。</text>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+            else if (S.ManagementTab.Value == "套件")
+            {
+                <div class="mgmt-split">
+                    <div class="mgmt-list">
+                        <div class="mgmt-toolbar">
+                            <text class="mgmt-count">@S.Suites.Count 个套件</text>
+                            <Button Class="ghost-button small" @onclick="NewSuite">
+                                <Icon Document="@LucideIcons.Plus" Size="13px" />
+                                <text>新建</text>
+                            </Button>
+                        </div>
+                        <div class="mgmt-rows">
+                            @foreach (var suite in S.Suites)
+                            {
+                                <div
+                                    @key="suite.Id"
+                                    class="@SuiteRowClass(suite)"
+                                    @onclick="() => S.SelectSuite(suite)"
+                                >
+                                    <div class="mgmt-row-main">
+                                        <text class="mgmt-row-title">@suite.Name</text>
+                                        <text class="mgmt-row-sub">@suite.Steps.Count 步 · @suite.LastSummary</text>
+                                    </div>
+                                    <div class="row-action" @onclick="() => S.DeleteSuite(suite)" aria-label="删除套件">
+                                        <Icon Document="@LucideIcons.X" Size="12px" />
+                                    </div>
+                                </div>
+                            }
+                            @if (S.Suites.Count == 0)
+                            {
+                                <div class="empty-tree">
+                                    <text>还没有套件</text>
+                                    <text class="muted">新建套件后，把当前请求加入步骤即可运行回归。</text>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="mgmt-detail">
+                        @if (S.SelectedSuite.Value is { } activeSuite)
+                        {
+                            <div class="detail-head">
+                                <TextBox
+                                    Class="suite-name-input"
+                                    Text="@activeSuite.Name"
+                                    TextChanged="value => RenameSuite(activeSuite, value)"
+                                    Watermark="套件名称"
+                                />
+                                <div class="detail-actions">
+                                    <CheckBox
+                                        IsChecked="@activeSuite.StopOnError"
+                                        IsCheckedChanged="value => SetStopOnError(activeSuite, value)"
+                                        AriaLabel="失败即停止"
+                                    />
+                                    <text class="muted">失败即停止</text>
+                                    <Button Class="ghost-button small" @onclick="() => S.AddCurrentRequestToSuite()">
+                                        <Icon Document="@LucideIcons.Plus" Size="13px" />
+                                        <text>加入当前请求</text>
+                                    </Button>
+                                    @if (S.IsRunningSuite.Value)
+                                    {
+                                        <Button Class="ghost-button small" @onclick="() => S.CancelSuite()">
+                                            <text>取消运行</text>
+                                        </Button>
+                                    }
+                                    else
+                                    {
+                                        <Button Class="primary-button small" @onclick="() => RunSuite(activeSuite)">
+                                            <Icon Document="@LucideIcons.ArrowRight" Size="13px" />
+                                            <text>运行套件</text>
+                                        </Button>
+                                    }
+                                </div>
+                            </div>
+
+                            @if (S.SuiteMessage.Value.Length > 0)
+                            {
+                                <text class="suite-message">@S.SuiteMessage.Value</text>
+                            }
+
+                            <div class="suite-options">
+                                <text class="muted">每</text>
+                                <input
+                                    class="timeout-input"
+                                    value="@activeSuite.ScheduleMinutes.ToString()"
+                                    @oninput="e => OnScheduleInput(activeSuite, e)"
+                                    aria-label="自动运行间隔分钟"
+                                />
+                                <text class="muted">分钟自动运行</text>
+                                <div class="head-spacer"></div>
+                                <Button Class="ghost-button small" @onclick="() => CompareRuns(activeSuite)">
+                                    <text>对比最近两次</text>
+                                </Button>
+                                <Button Class="ghost-button small" @onclick="() => CopyReport(activeSuite)">
+                                    <Icon Document="@LucideIcons.Copy" Size="13px" />
+                                    <text>复制 Markdown 报告</text>
+                                </Button>
+                            </div>
+
+                            @if (_diff.Value is { } diff)
+                            {
+                                <div class="suite-diff">
+                                    <text class="suite-diff-title">@diff.Conclusion</text>
+                                    @foreach (var change in diff.Steps.Where(item => item.Change != "Unchanged"))
+                                    {
+                                        <text class="suite-diff-row" @key="change.StepId">
+                                            @change.Change · @change.Name · @change.BaseStatus → @change.TargetStatus
+                                        </text>
+                                    }
+                                </div>
+                            }
+
+                            <div class="suite-workflow-head">
+                                <CheckBox
+                                    IsChecked="@S.IsWorkflowEnabled(activeSuite)"
+                                    IsCheckedChanged="value => ToggleWorkflow(activeSuite, value)"
+                                    AriaLabel="DAG 依赖模式"
+                                />
+                                <text class="suite-workflow-title">DAG 依赖模式</text>
+                                <text class="muted">按依赖并发执行，边条件基于上一步响应；增删步骤会重置为线性依赖。</text>
+                            </div>
+
+                            @if (S.IsWorkflowEnabled(activeSuite))
+                            {
+                                @if (_canvasTick.Value < 0)
+                                {
+                                    <text>unreachable</text>
+                                }
+
+                                <div class="dag-canvas" @onpointermove="DragCanvas" @onpointerup="EndNodeDrag">
+                                    <div class="dag-canvas-head">
+                                        <text class="muted">拖拽节点调整布局</text>
+                                        <Button Class="ghost-button small" @onclick="() => S.ResetWorkflowLayout(activeSuite)">
+                                            <text>重置布局</text>
+                                        </Button>
+                                    </div>
+                                    @foreach (var edge in S.GetWorkflowEdges(activeSuite))
+                                    {
+                                        <div class="dag-edge" @key="edge.Edge" style="@EdgeStyle(activeSuite, edge)"></div>
+                                    }
+                                    @foreach (var node in S.GetWorkflowNodes(activeSuite))
+                                    {
+                                        @if (StepFor(activeSuite, node) is { } nodeStep)
+                                        {
+                                            <div
+                                                class="@NodeClass(nodeStep)"
+                                                @key="node.Id"
+                                                style="@NodeStyle(node)"
+                                                @onpointerdown="e => StartNodeDrag(node, e)"
+                                                @onclick="() => OnNodeClick(nodeStep)"
+                                            >
+                                                <span class="@MethodClass(nodeStep.Method)">@nodeStep.Method</span>
+                                                <text class="dag-node-name">@nodeStep.RequestName</text>
+                                                <div class="dag-node-connect" @onclick="() => BeginConnect(nodeStep)" aria-label="从这里连线">↗</div>
+                                            </div>
+                                        }
+                                    }
+                                </div>
+
+                                <div class="workflow-edges">
+                                    @foreach (var edge in S.GetWorkflowEdges(activeSuite))
+                                    {
+                                        <div class="workflow-edge" @key="edge.Edge">
+                                            <text class="workflow-edge-label">@edge.Label</text>
+                                            <div class="row-action" @onclick="() => S.RemoveWorkflowEdge(activeSuite, edge.Edge)" aria-label="移除依赖">
+                                                <Icon Document="@LucideIcons.X" Size="12px" />
+                                            </div>
+                                        </div>
+                                    }
+                                    @if (S.GetWorkflowEdges(activeSuite).Count == 0)
+                                    {
+                                        <text class="history-empty">还没有依赖边，步骤会各自独立开始。</text>
+                                    }
+                                </div>
+                                <div class="workflow-add">
+                                    <ComboBox
+                                        Class="workflow-select"
+                                        ItemsSource="@S.SuiteStepNames(activeSuite)"
+                                        SelectedIndex="@_edgeSource.Value"
+                                        SelectedIndexChanged="index => _edgeSource.Value = index"
+                                        Placeholder="源步骤"
+                                        AriaLabel="源步骤"
+                                    />
+                                    <text class="muted">→</text>
+                                    <ComboBox
+                                        Class="workflow-select"
+                                        ItemsSource="@S.SuiteStepNames(activeSuite)"
+                                        SelectedIndex="@_edgeTarget.Value"
+                                        SelectedIndexChanged="index => _edgeTarget.Value = index"
+                                        Placeholder="目标步骤"
+                                        AriaLabel="目标步骤"
+                                    />
+                                    <ComboBox
+                                        Class="workflow-select condition"
+                                        ItemsSource="@Conditions"
+                                        SelectedIndex="@_edgeCondition.Value"
+                                        SelectedIndexChanged="index => _edgeCondition.Value = index"
+                                        AriaLabel="边条件"
+                                    />
+                                    <Button Class="ghost-button small" @onclick="() => AddEdge(activeSuite)">
+                                        <Icon Document="@LucideIcons.Plus" Size="13px" />
+                                        <text>添加依赖</text>
+                                    </Button>
+                                </div>
+                            }
+
+                            <text class="detail-section">步骤</text>
+                            <div class="suite-steps">
+                                @foreach (var step in activeSuite.Steps.ToList())
+                                {
+                                    <div class="@StepRowClass(step)" @key="step.Id" @onclick="() => SelectStep(step)">
+                                        <span class="@MethodClass(step.Method)">@step.Method</span>
+                                        <text class="suite-step-name">@step.RequestName</text>
+                                        <text class="suite-step-expect">期望 @(step.ExpectedStatus?.ToString() ?? "—")</text>
+                                        <div class="row-action" @onclick="() => S.RemoveSuiteStep(activeSuite, step)" aria-label="移除步骤">
+                                            <Icon Document="@LucideIcons.X" Size="12px" />
+                                        </div>
+                                    </div>
+                                }
+                                @if (activeSuite.Steps.Count == 0)
+                                {
+                                    <text class="history-empty">先从左侧选中一个请求，再点「加入当前请求」。</text>
+                                }
+                            </div>
+
+                            @if (SelectedStep(activeSuite) is { } selectedStep)
+                            {
+                                <text class="detail-section">步骤设置 · @selectedStep.RequestName</text>
+                                <div class="step-fields">
+                                    <div class="step-field">
+                                        <text class="step-field-label">期望状态</text>
+                                        <input class="timeout-input wide" value="@(selectedStep.ExpectedStatus?.ToString() ?? string.Empty)" @oninput="e => OnExpectInput(selectedStep, e)" aria-label="期望状态码" />
+                                    </div>
+                                    <div class="step-field">
+                                        <text class="step-field-label">延迟 ms</text>
+                                        <input class="timeout-input wide" value="@selectedStep.DelayMs.ToString()" @oninput="e => OnDelayInput(selectedStep, e)" aria-label="步骤延迟毫秒" />
+                                    </div>
+                                    <div class="step-field">
+                                        <text class="step-field-label">重试次数</text>
+                                        <input class="timeout-input wide" value="@selectedStep.RetryCount.ToString()" @oninput="e => OnRetryInput(selectedStep, e)" aria-label="重试次数" />
+                                    </div>
+                                    <div class="step-field">
+                                        <text class="step-field-label">重试间隔 ms</text>
+                                        <input class="timeout-input wide" value="@selectedStep.RetryDelayMs.ToString()" @oninput="e => OnRetryDelayInput(selectedStep, e)" aria-label="重试间隔毫秒" />
+                                    </div>
+                                    <div class="step-field">
+                                        <text class="step-field-label">并行组</text>
+                                        <input class="timeout-input wide" value="@selectedStep.ParallelGroup.ToString()" @oninput="e => OnParallelInput(selectedStep, e)" aria-label="并行组" />
+                                    </div>
+                                </div>
+
+                                <text class="detail-section">入参映射</text>
+                                <div class="mapping-list">
+                                    @foreach (var mapping in selectedStep.InputMappings.ToList())
+                                    {
+                                        <div class="mapping-row" @key="mapping">
+                                            <text class="mapping-label">@MappingLabel(activeSuite, mapping)</text>
+                                            <div class="row-action" @onclick="() => RemoveMapping(selectedStep, mapping)" aria-label="移除映射">
+                                                <Icon Document="@LucideIcons.X" Size="12px" />
+                                            </div>
+                                        </div>
+                                    }
+                                    @if (selectedStep.InputMappings.Count == 0)
+                                    {
+                                        <text class="history-empty">暂无映射。把上游响应字段写入本步骤的 Body / Header / Query / Path。</text>
+                                    }
+                                </div>
+                                <div class="mapping-add">
+                                    <ComboBox
+                                        Class="workflow-select"
+                                        ItemsSource="@S.SuiteStepNames(activeSuite)"
+                                        SelectedIndex="@_mapSource.Value"
+                                        SelectedIndexChanged="index => _mapSource.Value = index"
+                                        AriaLabel="来源步骤"
+                                    />
+                                    <input class="mapping-input" value="@_mapSourcePath.Value" @oninput="OnMapSourcePath" placeholder="data.token" aria-label="来源 JSONPath" />
+                                    <ComboBox
+                                        Class="workflow-select condition"
+                                        ItemsSource="@TargetKinds"
+                                        SelectedIndex="@_mapTargetKind.Value"
+                                        SelectedIndexChanged="index => _mapTargetKind.Value = index"
+                                        AriaLabel="目标类型"
+                                    />
+                                    <input class="mapping-input" value="@_mapTargetPath.Value" @oninput="OnMapTargetPath" placeholder="Authorization" aria-label="目标字段" />
+                                    <input class="mapping-input" value="@_mapTemplate.Value" @oninput="OnMapTemplate" placeholder="Bearer {value}" aria-label="映射模板" />
+                                    <Button Class="ghost-button small" @onclick="() => AddMapping(activeSuite, selectedStep)">
+                                        <Icon Document="@LucideIcons.Plus" Size="13px" />
+                                        <text>添加映射</text>
+                                    </Button>
+                                </div>
+                            }
+
+
+                            <text class="detail-section">运行历史</text>
+                            <div class="suite-runs">
+                                @foreach (var run in activeSuite.Runs)
+                                {
+                                    <div
+                                        @key="run.Id"
+                                        class="@RunRowClass(run)"
+                                        @onclick="() => S.SelectedSuiteRun.Value = run"
+                                    >
+                                        <span class="@(run.Failed == 0 && run.Error is null ? "mgmt-status ok" : "mgmt-status bad")">@(run.Failed == 0 && run.Error is null ? "通过" : "失败")</span>
+                                        <text class="suite-run-summary">@run.Summary</text>
+                                    </div>
+                                }
+                                @if (activeSuite.Runs.Count == 0)
+                                {
+                                    <text class="history-empty">还没有运行记录。</text>
+                                }
+                            </div>
+
+                            @if (S.SelectedSuiteRun.Value is { } currentRun)
+                            {
+                                <text class="detail-section">本次结果 · @currentRun.Outcome</text>
+                                <div class="suite-results">
+                                    @foreach (var step in currentRun.Steps)
+                                    {
+                                        <div class="suite-result" @key="step.StepId">
+                                            <span class="@StepStatusClass(step)">@step.ResultLabel</span>
+                                            <text class="suite-step-name">@step.Name</text>
+                                            <text class="suite-step-expect">@step.StatusCode · @step.ElapsedMs ms @step.AttemptText</text>
+                                        </div>
+                                        @if (!string.IsNullOrEmpty(step.Error))
+                                        {
+                                            <text @key="step.StepId.GetHashCode() + 1" class="suite-error">@step.Error</text>
+                                        }
+                                        @foreach (var assertion in step.Assertions)
+                                        {
+                                            <text @key="assertion" class="@AssertionClass(assertion)">@assertion.Label · @assertion.Detail</text>
+                                        }
+                                    }
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <div class="empty-tree">
+                                <text>选择或新建一个套件</text>
+                                <text class="muted">套件按顺序发送请求，支持期望状态码与失败停止。</text>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+            else if (S.ManagementTab.Value == "流水线")
+            {
+                <div class="mgmt-pipeline">
+                    <div class="mgmt-toolbar">
+                        <text class="mgmt-count">YAML / JSON 流水线 · 使用当前环境变量与 baseUrl</text>
+                        <div class="detail-actions">
+                            <Button Class="ghost-button small" @onclick="() => S.ResetPipelineDraft()">
+                                <text>示例</text>
+                            </Button>
+                            @if (S.IsPipelineRunning.Value)
+                            {
+                                <Button Class="ghost-button small" @onclick="() => S.IsPipelineRunning.Value = false">
+                                    <text>运行中…</text>
+                                </Button>
+                            }
+                            else
+                            {
+                                <Button Class="primary-button small" @onclick="RunPipeline">
+                                    <Icon Document="@LucideIcons.ArrowRight" Size="13px" />
+                                    <text>运行流水线</text>
+                                </Button>
+                            }
+                        </div>
+                    </div>
+                    <textarea
+                        class="pipeline-editor"
+                        value="@S.PipelineDraft.Value"
+                        @oninput="OnPipelineInput"
+                        aria-label="流水线定义"
+                    ></textarea>
+                    @if (S.PipelineMessage.Value.Length > 0)
+                    {
+                        <text class="suite-message">@S.PipelineMessage.Value</text>
+                    }
+                    @if (S.PipelineResult.Value is { } result)
+                    {
+                        <div class="pipeline-results">
+                            @foreach (var pipelineCase in result.Cases)
+                            {
+                                <div class="pipeline-case" @key="pipelineCase.Index">
+                                    <span class="@CaseStatusClass(pipelineCase.Passed)">@(pipelineCase.Passed ? "通过" : "失败")</span>
+                                    <text class="pipeline-case-label">@pipelineCase.Label</text>
+                                    <text class="muted">@pipelineCase.ElapsedMs ms</text>
+                                </div>
+                                @foreach (var step in pipelineCase.Steps)
+                                {
+                                    <div class="pipeline-step" @key="step.Name">
+                                        <span class="@MethodClass(step.Method)">@step.Method</span>
+                                        <text class="suite-step-name">@step.Name</text>
+                                        <text class="suite-step-expect">@(step.StatusCode?.ToString() ?? "—") · @step.ElapsedMs ms</text>
+                                        <span class="@CaseStatusClass(step.Passed)">@(step.Passed ? "通过" : "失败")</span>
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(step.Error))
+                                    {
+                                        <text @key="step.GetHashCode() + 1" class="suite-error">@step.Error</text>
+                                    }
+                                }
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="mgmt-trash">
+                    <div class="mgmt-toolbar">
+                        <text class="mgmt-count">@S.TrashedNodes.Count 项回收站内容</text>
+                        <Button Class="ghost-button small" @onclick="() => S.ClearTrashed()">
+                            <text>清空回收站</text>
+                        </Button>
+                    </div>
+                    <div class="mgmt-rows">
+                        @foreach (var node in S.TrashedNodes)
+                        {
+                            <div class="trash-row" @key="node.Id">
+                                <div class="mgmt-row-main">
+                                    <text class="mgmt-row-title">@node.Name</text>
+                                    <text class="mgmt-row-sub">@node.KindLabel · @node.Detail · @node.DeletedAt.LocalDateTime.ToString("MM-dd HH:mm")</text>
+                                </div>
+                                <Button Class="ghost-button small" @onclick="() => S.RestoreTrashed(node)">
+                                    <text>恢复</text>
+                                </Button>
+                                <Button Class="ghost-button small" @onclick="() => S.PurgeTrashed(node)">
+                                    <text>永久删除</text>
+                                </Button>
+                            </div>
+                        }
+                        @if (S.TrashedNodes.Count == 0)
+                        {
+                            <div class="empty-tree">
+                                <text>回收站是空的</text>
+                                <text class="muted">删除的集合与请求会先进入这里，可恢复后继续使用。</text>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    public WorkbenchStore S { get; set; } = null!;
+
+    readonly State<string> _auditFilter = new(string.Empty);
+    readonly State<int> _edgeSource = new(0);
+    readonly State<int> _edgeTarget = new(1);
+    readonly State<int> _edgeCondition = new(0);
+    readonly State<Guid> _stepId = new(Guid.Empty);
+    readonly State<int> _mapSource = new(0);
+    readonly State<int> _mapTargetKind = new(0);
+    readonly State<string> _mapSourcePath = new(string.Empty);
+    readonly State<string> _mapTargetPath = new(string.Empty);
+    readonly State<string> _mapTemplate = new("{value}");
+    readonly State<SuiteRunDiff?> _diff = new((SuiteRunDiff?)null);
+    readonly State<int> _canvasTick = new(0);
+    readonly State<string?> _dragNodeId = new((string?)null);
+    readonly State<double> _dragLastX = new(0);
+    readonly State<double> _dragLastY = new(0);
+    readonly State<Guid?> _connectFrom = new((Guid?)null);
+
+    static readonly string[] Conditions = ["Always", "OnSuccess", "OnFailure", "OnSkipped"];
+    static readonly string[] TargetKinds = ["Body", "Header", "Query", "Path"];
+
+    TestStep? SelectedStep(TestSuite suite) =>
+        suite.Steps.FirstOrDefault(step => step.Id == _stepId.Value)
+        ?? suite.Steps.FirstOrDefault(step => step.InputMappings.Count > 0)
+        ?? suite.Steps.FirstOrDefault();
+
+    string StepRowClass(TestStep step) =>
+        step.Id == _stepId.Value ? "suite-step selected" : "suite-step";
+
+    void SelectStep(TestStep step)
+    {
+        _stepId.Value = step.Id;
+    }
+
+    void OnScheduleInput(TestSuite suite, InputEvent e)
+    {
+        if (int.TryParse(e.Value, out var minutes))
+        {
+            S.SetSuiteSchedule(suite, minutes);
+        }
+    }
+
+    void OnExpectInput(TestStep step, InputEvent e)
+    {
+        step.ExpectedStatus = int.TryParse(e.Value, out var status) ? status : null;
+        S.MarkDirty();
+    }
+
+    void OnDelayInput(TestStep step, InputEvent e)
+    {
+        if (int.TryParse(e.Value, out var delay))
+        {
+            step.DelayMs = Math.Clamp(delay, 0, 60_000);
+            S.MarkDirty();
+        }
+    }
+
+    void OnRetryInput(TestStep step, InputEvent e)
+    {
+        if (int.TryParse(e.Value, out var count))
+        {
+            step.RetryCount = Math.Clamp(count, 0, 10);
+            S.MarkDirty();
+        }
+    }
+
+    void OnRetryDelayInput(TestStep step, InputEvent e)
+    {
+        if (int.TryParse(e.Value, out var delay))
+        {
+            step.RetryDelayMs = Math.Clamp(delay, 0, 60_000);
+            S.MarkDirty();
+        }
+    }
+
+    void OnParallelInput(TestStep step, InputEvent e)
+    {
+        if (int.TryParse(e.Value, out var group))
+        {
+            step.ParallelGroup = Math.Clamp(group, 0, 999);
+            S.MarkDirty();
+        }
+    }
+
+    void OnMapSourcePath(InputEvent e)
+    {
+        _mapSourcePath.Value = e.Value;
+    }
+
+    void OnMapTargetPath(InputEvent e)
+    {
+        _mapTargetPath.Value = e.Value;
+    }
+
+    void OnMapTemplate(InputEvent e)
+    {
+        _mapTemplate.Value = e.Value;
+    }
+
+    void AddMapping(TestSuite suite, TestStep step)
+    {
+        var sourceStepId = S.StepIdAt(suite, _mapSource.Value);
+        if (sourceStepId == Guid.Empty || _mapTargetPath.Value.Trim().Length == 0)
+        {
+            S.SuiteMessage.Value = "映射需要来源步骤与目标字段。";
+            return;
+        }
+
+        step.InputMappings.Add(
+            new InputMapping
+            {
+                SourceStepId = sourceStepId,
+                SourcePath = _mapSourcePath.Value.Trim(),
+                TargetKind = TargetKinds[Math.Clamp(_mapTargetKind.Value, 0, TargetKinds.Length - 1)],
+                TargetPath = _mapTargetPath.Value.Trim(),
+                Template = _mapTemplate.Value.Length > 0 ? _mapTemplate.Value : "{value}",
+            }
+        );
+        S.SuiteVersion.Value++;
+        S.MarkDirty();
+        S.SuiteMessage.Value = "已添加入参映射。";
+    }
+
+    void RemoveMapping(TestStep step, InputMapping mapping)
+    {
+        step.InputMappings.Remove(mapping);
+        S.SuiteVersion.Value++;
+        S.MarkDirty();
+    }
+
+    string MappingLabel(TestSuite suite, InputMapping mapping)
+    {
+        var source = suite.Steps.FirstOrDefault(step => step.Id == mapping.SourceStepId);
+        var name = source?.RequestName ?? "已删除步骤";
+        return $"{name}.{mapping.SourcePath} → {mapping.TargetKind}:{mapping.TargetPath}";
+    }
+
+    void CompareRuns(TestSuite suite)
+    {
+        _diff.Value = S.CompareLatestRuns(suite);
+        S.SuiteMessage.Value =
+            _diff.Value is { } diff ? diff.Conclusion : "至少运行两次才能对比。";
+    }
+
+    async void CopyReport(TestSuite suite)
+    {
+        var report = S.BuildSuiteReport(suite);
+        if (report.Length == 0)
+        {
+            S.SuiteMessage.Value = "还没有可导出的运行结果。";
+            return;
+        }
+
+        if (Root?.Input?.Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(report);
+            S.ShowToast("Markdown 报告已复制");
+        }
+    }
+
+    TestStep? StepFor(TestSuite suite, SuiteWorkflowNode node) =>
+        suite.Steps.FirstOrDefault(step => step.Id == node.StepId);
+
+    string NodeClass(TestStep step) =>
+        step.Id == _stepId.Value
+            ? "dag-node selected"
+            : _connectFrom.Value == step.Id
+                ? "dag-node connecting"
+                : "dag-node";
+
+    static string NodeStyle(SuiteWorkflowNode node) =>
+        FormattableString.Invariant($"left: {node.X:0.#}px; top: {node.Y:0.#}px;");
+
+    string CanvasStyle(TestSuite suite)
+    {
+        var bottom = S.GetWorkflowNodes(suite).Select(node => node.Y).DefaultIfEmpty(0).Max();
+        var height = Math.Clamp(bottom + 110, 240, 620);
+        return FormattableString.Invariant($"height: {height:0.#}px;");
+    }
+
+    string EdgeStyle(TestSuite suite, SuiteEdgeView edge)
+    {
+        var nodes = S.GetWorkflowNodes(suite);
+        var source = nodes.FirstOrDefault(node => node.StepId == edge.SourceStepId);
+        var target = nodes.FirstOrDefault(node => node.StepId == edge.TargetStepId);
+        if (source is null || target is null)
+        {
+            return "display: none;";
+        }
+
+        const double halfWidth = 90;
+        const double nodeHeight = 54;
+        var x1 = source.X + halfWidth;
+        var y1 = source.Y + nodeHeight;
+        var x2 = target.X + halfWidth;
+        var y2 = target.Y;
+        var length = Math.Sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
+        var angle = Math.Atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+        return FormattableString.Invariant(
+            $"left: {x1:0.#}px; top: {y1:0.#}px; width: {length:0.#}px; transform: rotate({angle:0.#}deg);"
+        );
+    }
+
+    void StartNodeDrag(SuiteWorkflowNode node, PointerEvent e)
+    {
+        _dragNodeId.Value = node.Id;
+        _dragLastX.Value = e.Position.X;
+        _dragLastY.Value = e.Position.Y;
+    }
+
+    void DragCanvas(PointerEvent e)
+    {
+        if (_dragNodeId.Value is not { } id || S.SelectedSuite.Value is not { } suite)
+        {
+            return;
+        }
+
+        var node = suite.Workflow?.Nodes.FirstOrDefault(candidate => candidate.Id == id);
+        if (node is null)
+        {
+            return;
+        }
+
+        var dx = e.Position.X - _dragLastX.Value;
+        var dy = e.Position.Y - _dragLastY.Value;
+        _dragLastX.Value = e.Position.X;
+        _dragLastY.Value = e.Position.Y;
+        node.X = Math.Max(0, node.X + dx);
+        node.Y = Math.Max(0, node.Y + dy);
+        _canvasTick.Value++;
+        S.MarkDirty();
+    }
+
+    void EndNodeDrag()
+    {
+        if (_dragNodeId.Value is null)
+        {
+            return;
+        }
+
+        _dragNodeId.Value = null;
+        S.Persist();
+    }
+
+    void BeginConnect(TestStep step)
+    {
+        _connectFrom.Value = step.Id;
+        S.SuiteMessage.Value = "已选择起点，点击另一个节点完成连线。";
+    }
+
+    void OnNodeClick(TestStep step)
+    {
+        if (_connectFrom.Value is { } source)
+        {
+            if (source == step.Id)
+            {
+                _connectFrom.Value = null;
+                S.SuiteMessage.Value = "已取消连线。";
+            }
+            else if (S.SelectedSuite.Value is { } suite)
+            {
+                S.AddWorkflowEdge(
+                    suite,
+                    source,
+                    step.Id,
+                    Conditions[Math.Clamp(_edgeCondition.Value, 0, Conditions.Length - 1)]
+                );
+                _connectFrom.Value = null;
+            }
+
+            return;
+        }
+
+        SelectStep(step);
+    }
+
+    void ToggleWorkflow(TestSuite suite, bool? value)
+    {
+        S.SetWorkflowEnabled(suite, value == true);
+    }
+
+    void AddEdge(TestSuite suite)
+    {
+        S.AddWorkflowEdge(
+            suite,
+            S.StepIdAt(suite, _edgeSource.Value),
+            S.StepIdAt(suite, _edgeTarget.Value),
+            Conditions[Math.Clamp(_edgeCondition.Value, 0, Conditions.Length - 1)]
+        );
+    }
+
+    string AuditTabClass =>
+        S.ManagementTab.Value == "审计" ? "mgmt-tab active" : "mgmt-tab";
+
+    string SuiteTabClass =>
+        S.ManagementTab.Value == "套件" ? "mgmt-tab active" : "mgmt-tab";
+
+    string TrashTabClass =>
+        S.ManagementTab.Value == "回收站" ? "mgmt-tab active" : "mgmt-tab";
+
+    string PipelineTabClass =>
+        S.ManagementTab.Value == "流水线" ? "mgmt-tab active" : "mgmt-tab";
+
+    static string CaseStatusClass(bool passed) =>
+        passed ? "mgmt-status ok" : "mgmt-status bad";
+
+    void ShowPipelines()
+    {
+        S.ManagementTab.Value = "流水线";
+    }
+
+    void OnPipelineInput(InputEvent e)
+    {
+        S.PipelineDraft.Value = e.Value;
+    }
+
+    async void RunPipeline()
+    {
+        await S.RunPipelineAsync();
+    }
+
+    void ShowAudit()
+    {
+        S.ManagementTab.Value = "审计";
+    }
+
+    void ShowSuites()
+    {
+        S.ManagementTab.Value = "套件";
+    }
+
+    void ShowTrash()
+    {
+        S.ManagementTab.Value = "回收站";
+    }
+
+    void OnAuditFilter(InputEvent e)
+    {
+        _auditFilter.Value = e.Value;
+    }
+
+    IReadOnlyList<AuditEntry> FilteredAudit()
+    {
+        var keyword = _auditFilter.Value.Trim();
+        return S
+            .Audit.Where(entry =>
+                keyword.Length == 0
+                || entry.RequestName.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                || entry.Url.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                || entry.Source.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+            )
+            .Take(200)
+            .ToList();
+    }
+
+    string AuditRowClass(AuditEntry entry) =>
+        ReferenceEquals(S.SelectedAuditEntry.Value, entry) ? "mgmt-row selected" : "mgmt-row";
+
+    static string AuditDotClass(AuditEntry entry) =>
+        entry.IsSuccess ? "status-dot online" : "status-dot pending";
+
+    static string StatusClass(AuditEntry entry) => "mgmt-status " + ToneClass(entry.StatusTone);
+
+    static string StepStatusClass(TestStepResult step) =>
+        step.Passed ? "mgmt-status ok"
+        : step.Skipped ? "mgmt-status info"
+        : "mgmt-status bad";
+
+    static string AssertionClass(TestAssertionResult assertion) =>
+        assertion.Passed ? "suite-assertion ok" : "suite-assertion bad";
+
+    string SuiteRowClass(TestSuite suite) =>
+        ReferenceEquals(S.SelectedSuite.Value, suite) ? "mgmt-row selected" : "mgmt-row";
+
+    string RunRowClass(TestRunResult run) =>
+        ReferenceEquals(S.SelectedSuiteRun.Value, run) ? "mgmt-row selected" : "mgmt-row";
+
+    static string MethodClass(string method) =>
+        method.ToUpperInvariant() switch
+        {
+            "GET" => "method-badge method-get",
+            "POST" => "method-badge method-post",
+            "PUT" or "PATCH" => "method-badge method-put",
+            "DELETE" => "method-badge method-delete",
+            _ => "method-badge method-other",
+        };
+
+    static string ToneClass(BadgeTone tone) =>
+        tone switch
+        {
+            BadgeTone.Success => "ok",
+            BadgeTone.Info => "info",
+            BadgeTone.Warning => "warn",
+            BadgeTone.Danger => "bad",
+            _ => "info",
+        };
+
+    void OpenRequest(Guid requestId)
+    {
+        if (S.FindRequest(requestId) is { } request)
+        {
+            S.SelectRequest(request);
+            Close();
+        }
+    }
+
+    void NewSuite()
+    {
+        S.NewSuite();
+    }
+
+    void RenameSuite(TestSuite suite, string value)
+    {
+        suite.Name = value;
+        S.SuiteVersion.Value++;
+        S.MarkDirty();
+    }
+
+    void SetStopOnError(TestSuite suite, bool? value)
+    {
+        suite.StopOnError = value == true;
+        S.MarkDirty();
+    }
+
+    void RunSuite(TestSuite suite)
+    {
+        _ = S.RunSuiteAsync(suite);
+    }
+
+    void Close()
+    {
+        S.IsManagementOpen.Value = false;
+    }
+}

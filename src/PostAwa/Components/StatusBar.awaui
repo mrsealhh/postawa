@@ -1,0 +1,32 @@
+
+<div class="status-bar">
+    <div class="status-left">
+        <div class="@(S.IsDirty.Value ? "status-dot pending" : "status-dot online")"></div>
+        <text>@(S.IsDirty.Value ? "有未保存改动" : "工作区已保存")</text>
+        <text class="status-sep">·</text>
+        <text class="status-path">@S.WorkspacePath</text>
+    </div>
+    <div class="status-right">
+        <text class="status-version">AwAUI 0.2.4 · PostAwa 1.0</text>
+        <div class="layout-switch">
+            <div
+                class="@(!S.IsStackedLayout.Value ? "mini-toggle active" : "mini-toggle")"
+                @onclick="() => S.IsStackedLayout.Value = false"
+            >
+                <Icon Document="@LucideIcons.LayoutDashboard" Size="13px" />
+                <text>左右</text>
+            </div>
+            <div
+                class="@(S.IsStackedLayout.Value ? "mini-toggle active" : "mini-toggle")"
+                @onclick="() => S.IsStackedLayout.Value = true"
+            >
+                <Icon Document="@LucideIcons.MoreHorizontal" Size="13px" />
+                <text>上下</text>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    public WorkbenchStore S { get; set; } = null!;
+}

@@ -1,0 +1,317 @@
+
+<div class="app">
+    <TitleBar @key="_chromeVersion.Value" S="@_store" />
+
+    <div class="app-body">
+        <Sidebar S="@_store" />
+
+        <div class="workspace">
+            @if (Selected is { } request)
+            {
+                <div class="@PaneClass">
+                    <div class="editor-pane">
+                        <RequestEditor @key="request.Id" S="@_store" R="@request" />
+                    </div>
+                    @if (_store.IsResponseExpanded.Value)
+                    {
+                        <div class="response-pane">
+                            <ResponsePanel @key="request.Id" S="@_store" />
+                        </div>
+                    }
+                </div>
+            }
+            else if (_store.SelectedCollection.Value is { } collection)
+            {
+                <div class="collection-view">
+                    <div class="collection-card">
+                        <div class="collection-icon">
+                            <Icon Document="@LucideIcons.Folder" Size="26px" />
+                        </div>
+                        <text class="collection-title">@collection.Name</text>
+                        <text class="collection-meta">@collection.TotalRequestCount 个请求 · 选中左侧请求开始调试</text>
+                        <div class="collection-actions">
+                            <Button Class="primary-button" @onclick="() => _store.NewRequest()">
+                                <Icon Document="@LucideIcons.Plus" Size="14px" />
+                                <text>在集合中新建请求</text>
+                            </Button>
+                            <Button Class="ghost-button" @onclick="() => _store.StartRename(collection.Id, collection.Name)">
+                                <Icon Document="@LucideIcons.Ellipsis" Size="14px" />
+                                <text>重命名集合</text>
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="collection-view">
+                    <div class="collection-card">
+                        <div class="collection-icon">
+                            <Icon Document="@LucideIcons.ArrowRight" Size="26px" />
+                        </div>
+                        <text class="collection-title">开始调试</text>
+                        <text class="collection-meta">新建一个请求，或从左侧选择已有接口。内置 Mock 示例不需要联网。</text>
+                        <div class="collection-actions">
+                            <Button Class="primary-button" @onclick="() => _store.NewRequest()">
+                                <Icon Document="@LucideIcons.Plus" Size="14px" />
+                                <text>新建请求</text>
+                            </Button>
+                            <Button Class="ghost-button" @onclick="() => _store.NewCollection()">
+                                <Icon Document="@LucideIcons.Folder" Size="14px" />
+                                <text>新建集合</text>
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <StatusBar S="@_store" />
+
+    @if (_store.IsSettingsOpen.Value)
+    {
+        <SettingsPanel @key="1" S="@_store" />
+    }
+
+    @if (_store.IsEnvironmentOpen.Value)
+    {
+        <EnvironmentPanel @key="2" S="@_store" />
+    }
+
+    @if (_store.IsAboutOpen.Value)
+    {
+        <AboutPanel @key="3" S="@_store" />
+    }
+
+    @if (_store.IsImportOpen.Value)
+    {
+        <ImportPanel @key="4" S="@_store" />
+    }
+
+    @if (_store.IsMcpOpen.Value)
+    {
+        <McpPanel @key="6" S="@_store" />
+    }
+
+    @if (_store.IsManagementOpen.Value)
+    {
+        <ManagementPanel @key="5" S="@_store" />
+    }
+
+    @if (_store.Toast.Value.Length > 0)
+    {
+        <div class="toast" @key="_store.ToastVersion.Value">
+            <Icon Document="@LucideIcons.CircleCheck" Size="15px" />
+            <text>@_store.Toast.Value</text>
+        </div>
+    }
+</div>
+
+@code {
+    readonly WorkbenchStore _store = new();
+
+    readonly State<int> _chromeVersion = new(0);
+
+    AwAUI.Platform.TrayIcon? _tray;
+
+    RequestItem? Selected => _store.SelectedRequest.Value;
+
+    string PaneClass => _store.IsStackedLayout.Value ? "pane-stack" : "pane-row";
+
+    protected override void OnMount()
+    {
+        _store.AttachDispatcher(Root?.Host?.Dispatcher!);
+        _store.Load();
+        CreateTray();
+        _store.IsStackedLayout.Value = true;
+        ApplyTheme();
+        if (_store.TakeStartupNotice() is { } notice)
+        {
+            _store.ShowToast(notice);
+        }
+
+        if (Environment.GetEnvironmentVariable("POSTAWA_DEMO") == "1")
+        {
+            _ = _store.SendAsync();
+        }
+
+        if (
+            Environment.GetEnvironmentVariable("POSTAWA_PROTOCOL") is { Length: > 0 } protocol
+            && _store.SelectedRequest.Value is { } request
+        )
+        {
+            request.Protocol = protocol;
+        }
+
+        if (
+            Environment.GetEnvironmentVariable("POSTAWA_AUTH") == "OAuth2"
+            && _store.SelectedRequest.Value is { } oauthRequest
+        )
+        {
+            oauthRequest.Auth.AuthType = AuthKinds.OAuth2;
+            oauthRequest.Auth.EnsureOAuth2();
+        }
+
+        switch (Environment.GetEnvironmentVariable("POSTAWA_OPEN"))
+        {
+            case "settings":
+                _store.IsSettingsOpen.Value = true;
+                break;
+            case "environment":
+                _store.IsEnvironmentOpen.Value = true;
+                break;
+            case "import":
+                _store.IsImportOpen.Value = true;
+                break;
+            case "about":
+                _store.IsAboutOpen.Value = true;
+                break;
+            case "management":
+                _store.OpenManagement();
+                break;
+            case "mcp":
+                _store.IsMcpOpen.Value = true;
+                break;
+        }
+
+        if (Environment.GetEnvironmentVariable("POSTAWA_MGMT") is { Length: > 0 } tab)
+        {
+            _store.ManagementTab.Value = tab == "pipeline" ? "流水线" : tab;
+        }
+
+        if (
+            Environment.GetEnvironmentVariable("POSTAWA_DAG") == "1"
+            && _store.SelectedSuite.Value is { } demoSuite
+        )
+        {
+            _store.SetWorkflowEnabled(demoSuite, true);
+        }
+
+        if (Environment.GetEnvironmentVariable("POSTAWA_DEMO_SUITE") == "MAPPING")
+        {
+            _store.CreateMappingDemoSuite();
+        }
+
+        _ = RefreshChromeAsync();
+    }
+
+    async Task RefreshChromeAsync()
+    {
+        await Task.Delay(200);
+        _chromeVersion.Value++;
+    }
+
+    protected override void OnUnmount()
+    {
+        if (HostWindow is { } window)
+        {
+            window.StateChanged -= OnWindowStateChanged;
+        }
+
+        _tray?.Dispose();
+        _tray = null;
+        _store.Dispose();
+    }
+
+    void CreateTray()
+    {
+        if (PostAwa.PostAwaRuntime.Platform is not { } platform || HostWindow is not { } window)
+        {
+            return;
+        }
+
+        try
+        {
+            var provider = platform.GetService<AwAUI.Platform.TrayIconProvider>();
+            if (provider is null)
+            {
+                return;
+            }
+
+            var tray = provider.Create();
+            tray.ToolTip = "PostAwa · 轻量接口调试";
+            tray.Title = "PostAwa";
+            tray.Icon = CreateTrayBitmap();
+            var menu = new AwAUI.Platform.NativeMenu();
+            menu.Items.Add(
+                new AwAUI.Platform.NativeMenuItem(
+                    "显示主页面",
+                    () =>
+                    {
+                        window.Show();
+                        window.BringToFront();
+                    }
+                )
+            );
+            menu.Items.Add(
+                new AwAUI.Platform.NativeMenuItem(
+                    "退出 PostAwa",
+                    () =>
+                    {
+                        _store.SaveIfDirty();
+                        window.Close();
+                    }
+                )
+            );
+            tray.Menu = menu;
+            tray.ClickBehavior = AwAUI.Platform.TrayIconClickBehavior.ClickOpensMenu;
+            tray.IsVisible = true;
+            window.StateChanged += OnWindowStateChanged;
+            _tray = tray;
+        }
+        catch (Exception exception)
+        {
+            Log.Warning(exception, "创建托盘图标失败");
+        }
+    }
+
+    void OnWindowStateChanged(AwAUI.UI.Window window)
+    {
+        if (window.WindowState == AwAUI.Platform.WindowState.Minimized && _tray is not null)
+        {
+            window.Hide();
+        }
+    }
+
+    static AwAUI.Graphics.Bitmap CreateTrayBitmap()
+    {
+        const int size = 16;
+        var pixels = new byte[size * size * 4];
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                var offset = (y * size + x) * 4;
+                var border = x < 2 || y < 2 || x >= size - 2 || y >= size - 2;
+                pixels[offset] = border ? (byte)255 : (byte)17;
+                pixels[offset + 1] = border ? (byte)255 : (byte)17;
+                pixels[offset + 2] = border ? (byte)255 : (byte)20;
+                pixels[offset + 3] = 255;
+            }
+        }
+
+        return AwAUI.Graphics.Bitmap.FromRgbaUnpremultiplied(
+            pixels,
+            new AwAUI.PixelSize(size, size),
+            AwAUI.Graphics.PixelFormat.Rgba8888
+        );
+    }
+
+    void ApplyTheme()
+    {
+        if (Root is { } root)
+        {
+            FluentTheme.SetVariant(
+                root,
+                _store.Settings.Theme switch
+                {
+                    "浅色" => FluentThemeVariant.Light,
+                    "深色" => FluentThemeVariant.Dark,
+                    _ => FluentThemeVariant.System,
+                }
+            );
+            FluentTheme.SetCompact(root, _store.Settings.UiLayout == PostSharp.Models.UiLayouts.Compact);
+        }
+    }
+}

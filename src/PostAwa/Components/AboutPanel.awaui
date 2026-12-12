@@ -1,0 +1,54 @@
+
+<div class="overlay">
+    <div class="overlay-backdrop" @onclick="Close"></div>
+    <div class="modal about-modal">
+        <div class="modal-head">
+            <div class="modal-title">
+                <div class="brand-mark small">
+                    <text class="brand-letter">P</text>
+                </div>
+                <text>PostAwa</text>
+            </div>
+            <div class="row-action" @onclick="Close" aria-label="关闭关于">
+                <Icon Document="@LucideIcons.X" Size="15px" />
+            </div>
+        </div>
+        <div class="modal-body about-body">
+            <text class="about-lead">PostSharp 的 AwAUI 复刻版：同一套领域服务，换成纯 C# 自绘界面。</text>
+            <div class="about-grid">
+                <text class="about-key">界面引擎</text>
+                <text>AwAUI 0.2.4 · Fluent</text>
+                <text class="about-key">渲染</text>
+                <text>GPU 优先，可加 --software 使用软件渲染</text>
+                <text class="about-key">数据目录</text>
+                <text>@S.WorkspacePath</text>
+                <text class="about-key">内置 Mock</text>
+                <text>@S.MockBaseUrl</text>
+            </div>
+            <text class="section-title">快捷键</text>
+            <div class="about-grid">
+                <text class="about-key">发送请求</text>
+                <text>点击「发送」按钮</text>
+                <text class="about-key">保存工作区</text>
+                <text>切换请求、点击「保存」或关闭窗口时自动保存</text>
+                <text class="about-key">DevTools</text>
+                <text>启动加 --devtools 打开 F12 元素检查器</text>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <text class="foot-hint">C# · CSS · 零 WebView</text>
+            <Button Class="primary-button" @onclick="Close">
+                <text>知道了</text>
+            </Button>
+        </div>
+    </div>
+</div>
+
+@code {
+    public WorkbenchStore S { get; set; } = null!;
+
+    void Close()
+    {
+        S.IsAboutOpen.Value = false;
+    }
+}

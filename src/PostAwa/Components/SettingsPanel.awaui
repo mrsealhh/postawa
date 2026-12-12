@@ -1,0 +1,177 @@
+
+<div class="overlay">
+    <div class="overlay-backdrop" @onclick="Close"></div>
+    <div class="modal settings-modal">
+        <div class="modal-head">
+            <div class="modal-title">
+                <Icon Document="@LucideIcons.Settings" Size="17px" />
+                <text>设置</text>
+            </div>
+            <div class="row-action" @onclick="Close" aria-label="关闭设置">
+                <Icon Document="@LucideIcons.X" Size="15px" />
+            </div>
+        </div>
+
+        <div class="modal-body">
+            <text class="section-title">外观</text>
+            <div class="setting-row">
+                <div class="setting-label">
+                    <text>主题</text>
+                    <text class="setting-hint">跟随系统会在系统切换深浅色时同步更新。</text>
+                </div>
+                <div class="setting-control">
+                    <ComboBox
+                        ItemsSource="@Themes"
+                        SelectedIndex="@ThemeIndex"
+                        SelectedIndexChanged="OnThemeChanged"
+                        AriaLabel="主题"
+                    />
+                </div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">
+                    <text>紧凑密度</text>
+                    <text class="setting-hint">适合高密度桌面工具，控件高度缩小到 26px。</text>
+                </div>
+                <div class="setting-control">
+                    <CheckBox
+                        IsChecked="@S.Settings.UiLayout == UiLayouts.Compact"
+                        IsCheckedChanged="OnCompactChanged"
+                        AriaLabel="紧凑密度"
+                    />
+                </div>
+            </div>
+
+            <text class="section-title">请求默认值</text>
+            <div class="setting-row">
+                <div class="setting-label">
+                    <text>全局超时</text>
+                    <text class="setting-hint">请求自己的超时为正数时优先生效。</text>
+                </div>
+                <div class="setting-control">
+                    <input
+                        class="timeout-input wide"
+                        value="@S.Settings.RequestTimeoutSeconds.ToString()"
+                        @oninput="OnTimeoutInput"
+                        aria-label="全局超时秒数"
+                    />
+                </div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">
+                    <text>自动格式化响应</text>
+                    <text class="setting-hint">JSON 会缩进展示，XML 与文本保持原样。</text>
+                </div>
+                <div class="setting-control">
+                    <CheckBox
+                        IsChecked="@S.Settings.AutoFormatResponse"
+                        IsCheckedChanged="OnAutoFormatChanged"
+                        AriaLabel="自动格式化响应"
+                    />
+                </div>
+            </div>
+
+            <text class="section-title">数据</text>
+            <div class="setting-row">
+                <div class="setting-label">
+                    <text>工作区</text>
+                    <text class="setting-hint">@S.WorkspacePath</text>
+                </div>
+            </div>
+            <div class="setting-row">
+                <div class="setting-label">
+                    <text>响应视图上限</text>
+                    <text class="setting-hint">主视图最多渲染 1500 行 JSON，超出部分保持纯文本。</text>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-foot">
+            <Button Class="ghost-button" @onclick="Close">
+                <text>取消</text>
+            </Button>
+            <Button Class="primary-button" @onclick="Apply">
+                <text>保存设置</text>
+            </Button>
+        </div>
+    </div>
+</div>
+
+@code {
+    public WorkbenchStore S { get; set; } = null!;
+
+    static readonly string[] Themes = ["跟随系统", "浅色", "深色"];
+
+    int ThemeIndex => S.Settings.Theme switch
+    {
+        "浅色" => 1,
+        "深色" => 2,
+        _ => 0,
+    };
+
+    void OnThemeChanged(int index)
+    {
+        S.Settings.Theme = index switch
+        {
+            1 => "浅色",
+            2 => "深色",
+            _ => "跟随系统",
+        };
+        ApplyTheme(index);
+    }
+
+    void OnCompactChanged(bool? value)
+    {
+        S.Settings.UiLayout = value == true ? UiLayouts.Compact : UiLayouts.Modern;
+        ApplyCompact(value == true);
+    }
+
+    void OnTimeoutInput(InputEvent e)
+    {
+        if (int.TryParse(e.Value, out var seconds))
+        {
+            S.Settings.RequestTimeoutSeconds = Math.Clamp(seconds, 1, 3600);
+        }
+    }
+
+    void OnAutoFormatChanged(bool? value)
+    {
+        S.Settings.AutoFormatResponse = value == true;
+    }
+
+    void Apply()
+    {
+        S.ApplySettings();
+        S.ShowToast("设置已保存");
+        Close();
+    }
+
+    void Close()
+    {
+        S.IsSettingsOpen.Value = false;
+    }
+
+    void ApplyTheme(int index)
+    {
+        if (Root is { } root)
+        {
+            AwAUI.Themes.Fluent.FluentTheme.SetVariant(
+                root,
+                index switch
+                {
+                    1 => AwAUI.Themes.Fluent.FluentThemeVariant.Light,
+                    2 => AwAUI.Themes.Fluent.FluentThemeVariant.Dark,
+                    _ => AwAUI.Themes.Fluent.FluentThemeVariant.System,
+                }
+            );
+        }
+    }
+
+    void ApplyCompact(bool compact)
+    {
+        if (Root is { } root)
+        {
+            AwAUI.Themes.Fluent.FluentTheme.SetCompact(root, compact);
+        }
+    }
+}

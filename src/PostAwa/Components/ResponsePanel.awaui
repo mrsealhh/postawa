@@ -1,0 +1,161 @@
+
+<div class="response-panel">
+    <div class="response-head">
+        <text class="response-title">响应</text>
+        @if (S.Response.Value is { } head)
+        {
+            <span class="@StatusClass(head)">@head.StatusLine</span>
+            <text class="response-meta">@head.ElapsedText · @head.SizeText · @head.MediaType</text>
+        }
+        <div class="head-spacer"></div>
+        @if (S.Response.Value is { } view)
+        {
+            <div class="response-tabs">
+                @foreach (var tab in ResponseTabs(view))
+                {
+                    <div
+                        @key="tab.Index"
+                        class="@TabClass(tab.Index)"
+                        @onclick="() => _tab.Value = tab.Index"
+                    >
+                        <text>@tab.Name</text>
+                    </div>
+                }
+            </div>
+            <Button Class="ghost-button small" @onclick="CopyBody">
+                <Icon Document="@LucideIcons.Copy" Size="13px" />
+                <text>复制</text>
+            </Button>
+        }
+    </div>
+
+    <div class="response-content">
+        @if (S.IsSending.Value)
+        {
+            <div class="response-loading">
+                <div class="spinner"></div>
+                <text>正在发送请求…</text>
+                <text class="muted">连接建立后会立即显示响应；可点「取消」中断。</text>
+            </div>
+        }
+        else if (S.SendError.Value.Length > 0 && S.Response.Value is null)
+        {
+            <div class="response-error">
+                <Icon Document="@LucideIcons.OctagonX" Size="26px" />
+                <text class="error-title">请求失败</text>
+                <text class="error-message">@S.SendError.Value</text>
+                <text class="muted">检查地址、网络与代理设置后重试；错误详情同时写入日志。</text>
+            </div>
+        }
+        else if (S.Response.Value is not { } response)
+        {
+            <div class="response-empty">
+                <div class="empty-icon">
+                    <Icon Document="@LucideIcons.Folder" Size="26px" />
+                </div>
+                <text class="empty-title">还没有响应</text>
+                <text class="empty-hint">点击「发送」执行请求。默认示例请求已指向内置 Mock 服务，不需要联网。</text>
+            </div>
+        }
+        else
+        {
+            @if (response.IsSse)
+            {
+                @if (_tab.Value == 0)
+                {
+                    <text class="response-text">@(response.SseContent.Length > 0 ? response.SseContent : "（暂无内容增量）")</text>
+                }
+                else if (_tab.Value == 1)
+                {
+                    <text class="response-text">@(response.SseThinking.Length > 0 ? response.SseThinking : "（暂无思考过程）")</text>
+                }
+                else if (_tab.Value == 2)
+                {
+                    <JsonViewer @key="S.ResponseVersion.Value" Content="@response.Body" />
+                }
+                else
+                {
+                    <div class="header-list">
+                        @foreach (var header in response.Headers)
+                        {
+                            <div class="header-row" @key="header.Key">
+                                <text class="header-key">@header.Key</text>
+                                <text class="header-value">@header.Value</text>
+                            </div>
+                        }
+                    </div>
+                }
+            }
+            else if (_tab.Value == 0)
+            {
+                @if (response.IsJson)
+                {
+                    <JsonViewer @key="S.ResponseVersion.Value" Content="@response.Body" />
+                }
+                else
+                {
+                    <text class="response-text">@response.Body</text>
+                }
+            }
+            else if (_tab.Value == 1)
+            {
+                <div class="header-list">
+                    @foreach (var header in response.Headers)
+                    {
+                        <div class="header-row" @key="header.Key">
+                            <text class="header-key">@header.Key</text>
+                            <text class="header-value">@header.Value</text>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <text class="response-text">@response.Body</text>
+            }
+
+            @if (response.Error.Length > 0)
+            {
+                <div class="response-warning">
+                    <Icon Document="@LucideIcons.TriangleAlert" Size="14px" />
+                    <text>@response.Error</text>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    public WorkbenchStore S { get; set; } = null!;
+
+    readonly State<int> _tab = new(0);
+
+    string TabClass(int index) => _tab.Value == index ? "mini-toggle active" : "mini-toggle";
+
+    static string StatusClass(ResponseSnapshot response) => "status-chip " + response.Tone;
+
+    static (int Index, string Name)[] ResponseTabs(ResponseSnapshot response) =>
+        response.IsSse
+            ?
+            [
+                (0, "AI 内容"),
+                (1, "思考过程"),
+                (2, "原始事件"),
+                (3, "响应头"),
+            ]
+            :
+            [
+                (0, "响应体"),
+                (1, "响应头"),
+                (2, "原始"),
+            ];
+
+    async void CopyBody()
+    {
+        if (S.Response.Value is { } response && Root?.Input?.Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(response.DisplayBody);
+            S.ShowToast("响应内容已复制");
+        }
+    }
+}

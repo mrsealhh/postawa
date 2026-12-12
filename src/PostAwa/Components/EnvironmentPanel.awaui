@@ -1,0 +1,190 @@
+
+<div class="overlay">
+    <div class="overlay-backdrop" @onclick="Close"></div>
+    <div class="modal environment-modal">
+        <div class="modal-head">
+            <div class="modal-title">
+                <Icon Document="@LucideIcons.Sun" Size="17px" />
+                <text>环境变量</text>
+            </div>
+            <div class="row-action" @onclick="Close" aria-label="关闭环境变量">
+                <Icon Document="@LucideIcons.X" Size="15px" />
+            </div>
+        </div>
+
+        <div class="modal-body env-body">
+            <div class="env-list">
+                <div class="env-list-head">
+                    <text>环境</text>
+                    <div class="row-action" @onclick="AddEnvironment" aria-label="新增环境">
+                        <Icon Document="@LucideIcons.Plus" Size="13px" />
+                    </div>
+                </div>
+                @foreach (var environment in S.Environments)
+                {
+                    <div
+                        @key="environment.Id"
+                        class="@EnvItemClass(environment)"
+                        @onclick="() => Select(environment)"
+                    >
+                        <text>@environment.Name</text>
+                        <span class="env-count">@environment.Variables.ActiveRows.Count()</span>
+                    </div>
+                }
+            </div>
+
+            <div class="env-editor">
+                @if (_env.Value is { } current)
+                {
+                    <div class="env-name-row">
+                        <TextBox
+                            Class="env-name-input"
+                            Text="@current.Name"
+                            TextChanged="OnNameChanged"
+                            Watermark="环境名称"
+                            AriaLabel="环境名称"
+                        />
+                        <Button Class="ghost-button small" @onclick="Activate">
+                            <text>设为当前</text>
+                        </Button>
+                    </div>
+
+                    <div class="rows-head env-rows-head">
+                        <text>变量名</text>
+                        <text>值</text>
+                        <text>机密</text>
+                    </div>
+                    <div class="env-rows">
+                        @foreach (var row in current.Variables.ToList())
+                        {
+                            <div class="kv-row env-row" @key="row.GetHashCode()">
+                                <TextBox
+                                    Class="kv-input"
+                                    Text="@row.Key"
+                                    TextChanged="value => SetKey(row, value)"
+                                    Watermark="baseUrl"
+                                    AriaLabel="变量名"
+                                />
+                                <TextBox
+                                    Class="kv-input"
+                                    Text="@row.Value"
+                                    TextChanged="value => SetValue(row, value)"
+                                    Watermark="https://api.example.com"
+                                    IsPassword="@row.IsSecret"
+                                    AriaLabel="变量值"
+                                />
+                                <CheckBox
+                                    IsChecked="@row.IsSecret"
+                                    IsCheckedChanged="value => SetSecret(row, value)"
+                                    AriaLabel="设为机密"
+                                />
+                                <div class="row-action" @onclick="() => RemoveRow(current, row)" aria-label="删除变量">
+                                    <Icon Document="@LucideIcons.X" Size="13px" />
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <text class="env-hint">在地址、请求头和请求体中使用 {{baseUrl}} 这样的占位符；机密值不会写进审计。</text>
+                }
+                else
+                {
+                    <div class="empty-tree">
+                        <text>还没有环境</text>
+                        <text class="muted">新建一个环境来管理 baseUrl 与令牌。</text>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="modal-foot">
+            <text class="foot-hint">变量修改会实时写入工作区。</text>
+            <Button Class="primary-button" @onclick="Close">
+                <text>完成</text>
+            </Button>
+        </div>
+    </div>
+</div>
+
+@code {
+    public WorkbenchStore S { get; set; } = null!;
+
+    readonly State<EnvironmentModel?> _env = new((EnvironmentModel?)null);
+
+    protected override void OnMount()
+    {
+        _env.Value = S.ActiveEnvironment.Value ?? S.Environments.FirstOrDefault();
+    }
+
+    string EnvItemClass(EnvironmentModel environment) =>
+        ReferenceEquals(environment, _env.Value) ? "env-item active" : "env-item";
+
+    void Select(EnvironmentModel environment)
+    {
+        _env.Value = environment;
+        S.SetEnvironment(environment);
+    }
+
+    void Activate()
+    {
+        if (_env.Value is { } environment)
+        {
+            S.SetEnvironment(environment);
+            S.ShowToast($"已切换到「{environment.Name}」");
+        }
+    }
+
+    void AddEnvironment()
+    {
+        _env.Value = S.AddEnvironment();
+    }
+
+    void OnNameChanged(string value)
+    {
+        if (_env.Value is { } environment)
+        {
+            environment.Name = value;
+            S.MarkDirty();
+        }
+    }
+
+    void SetKey(KeyValueRow row, string value)
+    {
+        row.Key = value;
+        S.MarkDirty();
+    }
+
+    void SetValue(KeyValueRow row, string value)
+    {
+        row.Value = value;
+        S.MarkDirty();
+    }
+
+    void SetSecret(KeyValueRow row, bool? value)
+    {
+        row.IsSecret = value == true;
+        S.MarkDirty();
+    }
+
+    void RemoveRow(EnvironmentModel environment, KeyValueRow row)
+    {
+        if (environment.Variables.Count > 1)
+        {
+            environment.Variables.Remove(row);
+            environment.Variables.EnsureTrailingRow();
+        }
+        else
+        {
+            row.Key = string.Empty;
+            row.Value = string.Empty;
+        }
+
+        S.MarkDirty();
+    }
+
+    void Close()
+    {
+        S.SetEnvironment(_env.Value);
+        S.Persist();
+        S.IsEnvironmentOpen.Value = false;
+    }
+}

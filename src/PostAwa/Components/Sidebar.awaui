@@ -1,0 +1,230 @@
+
+<div class="sidebar">
+    <div class="sidebar-toolbar">
+        <Button Class="ghost-button" @onclick="() => S.NewCollection()">
+            <Icon Document="@LucideIcons.Folder" Size="15px" />
+            <text>新建集合</text>
+        </Button>
+        <Button Class="ghost-button" @onclick="() => S.NewRequest()">
+            <Icon Document="@LucideIcons.Plus" Size="15px" />
+            <text>新建请求</text>
+        </Button>
+        <Button Class="ghost-button" @onclick="() => S.IsImportOpen.Value = true">
+            <Icon Document="@LucideIcons.ArrowDown" Size="15px" />
+            <text>导入</text>
+        </Button>
+    </div>
+
+    <div class="sidebar-search">
+        <div class="search-box">
+            <Icon Document="@LucideIcons.Search" Size="14px" />
+            <input
+                value="@S.Filter.Value"
+                @oninput="OnFilterInput"
+                placeholder="搜索请求、URL"
+                aria-label="搜索请求"
+            />
+        </div>
+        <div class="filter-pills">
+            <div
+                class="@AllPillClass"
+                @onclick="SelectAll"
+            >
+                <text>全部</text>
+            </div>
+            <div
+                class="@FavoritePillClass"
+                @onclick="SelectFavorites"
+            >
+                <text>收藏</text>
+            </div>
+        </div>
+    </div>
+
+    <div class="tree-scroll">
+        @if (S.Rows.Value.Count == 0)
+        {
+            <div class="empty-tree">
+                <text>没有匹配的请求</text>
+                <text class="muted">换个关键词，或新建一个请求。</text>
+            </div>
+        }
+        @foreach (var row in S.Rows.Value)
+        {
+            <div
+                @key="row.Id"
+                class="@row.RowClass"
+                style="@row.IndentStyle"
+                @onclick="() => S.SelectRow(row)"
+            >
+                @if (row.IsCollection)
+                {
+                    <div class="tree-chevron" @onclick="() => Toggle(row)">
+                        <text>@row.Chevron</text>
+                    </div>
+                    <Icon Document="@LucideIcons.Folder" Size="14px" />
+                    @if (S.EditingNodeId.Value == row.Id)
+                    {
+                        <input
+                            class="rename-input"
+                            value="@S.RenameText.Value"
+                            @oninput="OnRenameInput"
+                            @onkeydown="OnRenameKey"
+                            @onblur="CommitRename"
+                            aria-label="集合名称"
+                        />
+                    }
+                    else
+                    {
+                        <text class="tree-name">@row.Name</text>
+                        <span class="tree-count">@row.RequestCount</span>
+                        <div class="row-actions">
+                            <div class="row-action" @onclick="() => S.StartRename(row.Id, row.Name)" aria-label="重命名">
+                                <Icon Document="@LucideIcons.Ellipsis" Size="12px" />
+                            </div>
+                            <div class="row-action" @onclick="() => Favorite(row)" aria-label="收藏">
+                                <Icon Document="@(row.IsFavorite ? LucideIcons.ThumbsDown : LucideIcons.ThumbsUp)" Size="12px" />
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <span class="@row.MethodClass">@row.Method</span>
+                    <text class="tree-name request">@row.Name</text>
+                    <div class="row-actions">
+                        <div class="row-action" @onclick="() => S.StartRename(row.Id, row.Name)" aria-label="重命名">
+                            <Icon Document="@LucideIcons.Ellipsis" Size="12px" />
+                        </div>
+                        <div class="row-action" @onclick="() => Delete(row)" aria-label="删除">
+                            <Icon Document="@LucideIcons.X" Size="12px" />
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="history-panel">
+        <div class="history-head">
+            <div class="history-title" @onclick="() => S.IsHistoryCollapsed.Value = !S.IsHistoryCollapsed.Value">
+                <text class="history-chevron">@(S.IsHistoryCollapsed.Value ? "▸" : "▾")</text>
+                <text>历史记录</text>
+                <span class="history-count">@S.HistoryCount.Value</span>
+            </div>
+            <div class="row-action" @onclick="() => S.ClearHistory()" aria-label="清空历史">
+                <Icon Document="@LucideIcons.X" Size="13px" />
+            </div>
+        </div>
+
+        @if (!S.IsHistoryCollapsed.Value)
+        {
+            var history = S.History.Take(8).ToList();
+            if (history.Count == 0)
+            {
+                <text class="history-empty">发送请求后会出现在这里。</text>
+            }
+            else
+            {
+                <div class="history-list">
+                    @foreach (var entry in history)
+                    {
+                        <div class="history-row" @key="entry.Timestamp.Ticks" @onclick="() => S.OpenHistory(entry)">
+                            <span class="@StatusClass(entry)">@entry.StatusLabel</span>
+                            <text class="history-name">@entry.Name</text>
+                            <text class="history-time">@entry.DisplayTime</text>
+                        </div>
+                    }
+                </div>
+            }
+        }
+    </div>
+
+    <div class="sidebar-status">
+        <div class="@MockDotClass"></div>
+        <div class="status-text">
+            <text>@S.MockStatus.Value</text>
+        </div>
+    </div>
+</div>
+
+@code {
+    public WorkbenchStore S { get; set; } = null!;
+
+    string AllPillClass => S.FilterMode.Value == "全部" ? "pill active" : "pill";
+
+    string FavoritePillClass => S.FilterMode.Value == "收藏" ? "pill active" : "pill";
+
+    string MockDotClass => S.IsMockRunning.Value ? "status-dot online" : "status-dot";
+
+    void SelectAll()
+    {
+        S.SetFilterMode("全部");
+    }
+
+    void SelectFavorites()
+    {
+        S.SetFilterMode("收藏");
+    }
+
+    void OnFilterInput(InputEvent e)
+    {
+        S.SetFilter(e.Value);
+    }
+
+    void OnRenameInput(InputEvent e)
+    {
+        S.RenameText.Value = e.Value;
+    }
+
+    void OnRenameKey(KeyEvent e)
+    {
+        if (e.Key == "Enter")
+        {
+            S.CommitRename();
+        }
+        else if (e.Key == "Escape")
+        {
+            S.CancelRename();
+        }
+    }
+
+    void CommitRename()
+    {
+        S.CommitRename();
+    }
+
+    void Toggle(TreeRow row)
+    {
+        if (row.Collection is { } collection)
+        {
+            S.ToggleCollection(collection);
+        }
+    }
+
+    void Favorite(TreeRow row)
+    {
+        if (row.Collection is { } collection)
+        {
+            S.ToggleFavorite(collection);
+        }
+    }
+
+    void Delete(TreeRow row)
+    {
+        if (row.Request is { } request)
+        {
+            S.SelectRequest(request, persist: false);
+            S.DeleteSelected();
+        }
+    }
+
+    static string StatusClass(HistoryEntry entry) =>
+        entry.StatusCode switch
+        {
+            >= 200 and < 300 => "history-status ok",
+            >= 300 and < 400 => "history-status info",
+            >= 400 and < 500 => "history-status warn",
+            _ => "history-status bad",
+        };
+}
