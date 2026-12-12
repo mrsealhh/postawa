@@ -52,6 +52,8 @@ jobs:
             -r ${{ matrix.rid }} \
             -p:PublishAot=true \
             -p:StripSymbols=true \
+            -p:DebugType=None \
+            -p:DebugSymbols=false \
             -o out/${{ matrix.rid }}
 
       - name: Smoke test (Windows)
@@ -83,7 +85,8 @@ jobs:
           version="${version#v}"
           mkdir -p dist/pkg
           cp -R "out/${{ matrix.rid }}/." dist/pkg/
-          rm -f dist/pkg/*.pdb
+          find dist/pkg -type d -name '*.dSYM' -exec rm -rf {} +
+          find dist/pkg -type f \( -name '*.pdb' -o -name '*.dbg' \) -delete
           cp LICENSE README.md dist/pkg/
           (cd dist/pkg && zip -r "../PostAwa-${version}-aot-${{ matrix.rid }}.zip" .)
           ls -lh dist/*.zip
